@@ -40,7 +40,7 @@
 
 | Layer | 위치 |
 |-------|------|
-| Presentation | `src/app/(wizard)/*`, `src/features/*/components` |
+| Presentation | `src/app/{chat,customize,simulate,apply}`, `src/features/*/components` |
 | Application | `src/features/*/hooks`, `src/store/` |
 | Domain | `packages/lamp-schema`, `packages/behavior-engine` |
 | Infrastructure | `src/lib/transport/*`, `src/app/api/plan/route.ts`, `src/lib/anthropic.ts` |
