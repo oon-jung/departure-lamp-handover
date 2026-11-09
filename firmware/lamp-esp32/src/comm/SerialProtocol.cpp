@@ -4,6 +4,15 @@
 #include <string.h>
 #include "config/ConfigStore.h"
 
+void logEvent(const char* level, const char* msg) {
+  JsonDocument e;
+  e["evt"] = "log";
+  e["level"] = level;
+  e["msg"] = msg;
+  serializeJson(e, Serial);
+  Serial.println();
+}
+
 namespace {
 constexpr size_t kLineMax = 4096;
 char lineBuf[kLineMax];
@@ -16,15 +25,6 @@ void replyError(const char* cmd, const char* msg) {
   if (cmd) r["cmd"] = cmd;
   r["error"] = msg;
   serializeJson(r, Serial);
-  Serial.println();
-}
-
-void logEvent(const char* level, const char* msg) {
-  JsonDocument e;
-  e["evt"] = "log";
-  e["level"] = level;
-  e["msg"] = msg;
-  serializeJson(e, Serial);
   Serial.println();
 }
 
