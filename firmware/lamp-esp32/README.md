@@ -20,12 +20,14 @@ pio test -e native      # 호스트(PC)에서 설정 파싱 계약 테스트
 | 요청 | 응답 |
 |---|---|
 | `{"cmd":"ping"}` | `{"ok":true,"cmd":"ping","fw":"0.1.0","schemaVersion":1}` |
-| `{"cmd":"setConfig","config":{...}}` | `{"ok":true,"cmd":"setConfig"}` 또는 `{"ok":false,"cmd":"setConfig","error":"..."}` |
+| `{"cmd":"setConfig","config":{...}}` | `{"ok":true,"cmd":"setConfig","persisted":true}` / NVS 저장 실패 시 `{"ok":true,"cmd":"setConfig","persisted":false,"warning":"nvs_save_failed"}` (+ `log` 이벤트), 검증 실패 시 `{"ok":false,"cmd":"setConfig","error":"..."}` |
 | `{"cmd":"getConfig"}` | `{"ok":true,"cmd":"getConfig","config":{...}}` |
 | 그 외 | `{"ok":false,"error":"unknown cmd"}` |
 
 - `{`로 시작하지 않는 줄은 무시합니다.
 - 4096바이트 안에 줄바꿈이 없으면 버리고 `{"evt":"log","level":"warn","msg":"line too long"}`을 보냅니다.
+- 문자열의 `\u0000`(NUL 포함)은 검증 단계에서 거부합니다. 앞쪽 공백/탭이 있는 줄도 `{`로 시작하면 처리합니다.
+- `setConfig`는 NVS 저장이 실패해도 RAM에는 적용되며, 응답의 `persisted:false`로 알립니다. native 빌드에는 NVS가 없으므로 항상 `persisted:false`입니다 (저장 실패 경로 테스트는 Plan 4의 HIL로 이월).
 - `setConfig` 성공 시 NVS(`lamp` / `config`)에 저장되며 재부팅 후 로드됩니다.
 
 ## 테스트 픽스처

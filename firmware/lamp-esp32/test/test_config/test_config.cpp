@@ -46,6 +46,7 @@ void test_reject_long_oled_label() {
   const char* err = nullptr;
   TEST_ASSERT_FALSE(parseLampConfig(json.c_str(), c, &err));
   TEST_ASSERT_NOT_NULL(err);
+  TEST_ASSERT_NOT_NULL(err);
   TEST_ASSERT_NOT_NULL(strstr(err, "oledLabel"));
   TEST_ASSERT_EQUAL_STRING("Keys", c.items[1].oledLabel);  // untouched on failure
 }
@@ -55,6 +56,7 @@ void test_reject_short_duration() {
   LampConfig c{};
   const char* err = nullptr;
   TEST_ASSERT_FALSE(parseLampConfig(json.c_str(), c, &err));
+  TEST_ASSERT_NOT_NULL(err);
   TEST_ASSERT_NOT_NULL(strstr(err, "durationMs"));
 }
 
@@ -70,6 +72,7 @@ void test_reject_duplicate_switch_index() {
   LampConfig c{};
   const char* err = nullptr;
   TEST_ASSERT_FALSE(parseLampConfig(json.c_str(), c, &err));
+  TEST_ASSERT_NOT_NULL(err);
   TEST_ASSERT_NOT_NULL(strstr(err, "switchIndex"));
 }
 
@@ -78,6 +81,7 @@ void test_reject_bad_enum() {
   LampConfig c{};
   const char* err = nullptr;
   TEST_ASSERT_FALSE(parseLampConfig(json.c_str(), c, &err));
+  TEST_ASSERT_NOT_NULL(err);
   TEST_ASSERT_NOT_NULL(strstr(err, "motion"));
 }
 
@@ -86,6 +90,7 @@ void test_reject_missing_field() {
   LampConfig c{};
   const char* err = nullptr;
   TEST_ASSERT_FALSE(parseLampConfig(json.c_str(), c, &err));
+  TEST_ASSERT_NOT_NULL(err);
   TEST_ASSERT_NOT_NULL(strstr(err, "checkDelayMs"));
 }
 
@@ -107,6 +112,7 @@ void test_reject_repeat_interval_999() {
   LampConfig c{};
   const char* err = nullptr;
   TEST_ASSERT_FALSE(parseLampConfig(json.c_str(), c, &err));
+  TEST_ASSERT_NOT_NULL(err);
   TEST_ASSERT_NOT_NULL(strstr(err, "repeatIntervalMs"));
 }
 
@@ -115,6 +121,7 @@ void test_reject_presence_timeout_300020() {
   LampConfig c{};
   const char* err = nullptr;
   TEST_ASSERT_FALSE(parseLampConfig(json.c_str(), c, &err));
+  TEST_ASSERT_NOT_NULL(err);
   TEST_ASSERT_NOT_NULL(strstr(err, "presenceTimeoutMs"));
 }
 
@@ -143,6 +150,56 @@ void test_default_matches_fixture() {
   TEST_ASSERT_EQUAL_STRING(s1.c_str(), s2.c_str());
 }
 
+static bool parseFails(const std::string& json, const char* needle = nullptr) {
+  LampConfig c{};
+  const char* err = nullptr;
+  if (parseLampConfig(json.c_str(), c, &err)) return false;
+  if (!err) return false;
+  return !needle || strstr(err, needle) != nullptr;
+}
+static bool parses(const std::string& json) {
+  LampConfig c{};
+  const char* err = nullptr;
+  return parseLampConfig(json.c_str(), c, &err);
+}
+
+void test_reject_nul_in_oled_label() {
+  TEST_ASSERT_TRUE(parseFails(replaceOnce(readFixture(), "\"Keys\"", "\"Keys\\u0000BAD\""), "oledLabel"));
+}
+void test_reject_nul_in_enum() {
+  TEST_ASSERT_TRUE(parseFails(replaceOnce(readFixture(), "\"pointing\"", "\"pointing\\u0000x\""), "motion"));
+}
+void test_reject_nul_in_id_label_name() {
+  TEST_ASSERT_TRUE(parseFails(replaceOnce(readFixture(), "\"keys\"", "\"ke\\u0000ys\"")));
+  TEST_ASSERT_TRUE(parseFails(replaceOnce(readFixture(), "\"\xEC\x97\xB4\xEC\x87\xA0\"", "\"a\\u0000b\"")));
+  TEST_ASSERT_TRUE(parseFails(replaceOnce(readFixture(), "\"name\": \"", "\"name\": \"x\\u0000")));
+}
+void test_reject_items_length_0_and_4() {
+  std::string j = readFixture();
+  size_t a = j.find("\"items\": [");
+  size_t b = j.find("\"behaviors\"");
+  std::string empty = j.substr(0, a) + "\"items\": [],\n  " + j.substr(b);
+  TEST_ASSERT_TRUE(parseFails(empty, "items"));
+  std::string four = j.substr(0, a) +
+    "\"items\": [{\"id\":\"a\",\"label\":\"a\",\"oledLabel\":\"a\",\"enabled\":true,\"switchIndex\":0},"
+    "{\"id\":\"b\",\"label\":\"b\",\"oledLabel\":\"b\",\"enabled\":true,\"switchIndex\":1},"
+    "{\"id\":\"c\",\"label\":\"c\",\"oledLabel\":\"c\",\"enabled\":true,\"switchIndex\":2},"
+    "{\"id\":\"d\",\"label\":\"d\",\"oledLabel\":\"d\",\"enabled\":true,\"switchIndex\":2}],\n  " + j.substr(b);
+  TEST_ASSERT_TRUE(parseFails(four, "items"));
+}
+void test_timing_boundaries() {
+  std::string f = readFixture();
+  TEST_ASSERT_TRUE(parses(replaceOnce(f, "\"repeatIntervalMs\": 15000", "\"repeatIntervalMs\": 120000")));
+  TEST_ASSERT_TRUE(parseFails(replaceOnce(f, "\"repeatIntervalMs\": 15000", "\"repeatIntervalMs\": 120020"), "repeatIntervalMs"));
+  TEST_ASSERT_TRUE(parses(replaceOnce(f, "\"pirCooldownMs\": 3000", "\"pirCooldownMs\": 60000")));
+  TEST_ASSERT_TRUE(parseFails(replaceOnce(f, "\"pirCooldownMs\": 3000", "\"pirCooldownMs\": 60020"), "pirCooldownMs"));
+  TEST_ASSERT_TRUE(parses(replaceOnce(f, "\"pirCooldownMs\": 3000", "\"pirCooldownMs\": 0")));
+  TEST_ASSERT_TRUE(parseFails(replaceOnce(f, "\"repeatIntervalMs\": 15000", "\"repeatIntervalMs\": 1010"), "repeatIntervalMs"));
+}
+void test_reject_non_ascii_oled_label() {
+  TEST_ASSERT_TRUE(parseFails(replaceOnce(readFixture(), "\"Keys\"", "\"K\xC3\xA9ys\""), "oledLabel"));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_parse_default_fixture);
@@ -157,5 +214,11 @@ int main() {
   RUN_TEST(test_reject_presence_timeout_300020);
   RUN_TEST(test_round_trip);
   RUN_TEST(test_default_matches_fixture);
+  RUN_TEST(test_reject_nul_in_oled_label);
+  RUN_TEST(test_reject_nul_in_enum);
+  RUN_TEST(test_reject_nul_in_id_label_name);
+  RUN_TEST(test_reject_items_length_0_and_4);
+  RUN_TEST(test_timing_boundaries);
+  RUN_TEST(test_reject_non_ascii_oled_label);
   return UNITY_END();
 }

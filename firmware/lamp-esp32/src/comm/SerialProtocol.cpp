@@ -19,7 +19,17 @@ void replyError(const char* cmd, const char* msg) {
   Serial.println();
 }
 
+void logEvent(const char* level, const char* msg) {
+  JsonDocument e;
+  e["evt"] = "log";
+  e["level"] = level;
+  e["msg"] = msg;
+  serializeJson(e, Serial);
+  Serial.println();
+}
+
 void handleLine(char* line, LampConfig& cfg) {
+  while (*line == ' ' || *line == '\t' || *line == '\r') line++;  // tolerate indented NDJSON
   if (line[0] != '{') return;  // ignore boot ROM noise / non-JSON lines
   JsonDocument doc;
   if (deserializeJson(doc, line)) {
@@ -32,10 +42,17 @@ void handleLine(char* line, LampConfig& cfg) {
   } else if (!strcmp(cmd, "setConfig")) {
     const char* err = nullptr;
     if (parseLampConfigVariant(doc["config"], cfg, &err)) {
+      // RAM commit already happened; a flaky flash must not block the demo, but say so.
+      bool persisted = false;
 #ifdef ARDUINO_ARCH_ESP32
-      saveLampConfigToNvs(cfg);
+      persisted = saveLampConfigToNvs(cfg);
 #endif
-      Serial.println("{\"ok\":true,\"cmd\":\"setConfig\"}");
+      if (persisted) {
+        Serial.println("{\"ok\":true,\"cmd\":\"setConfig\",\"persisted\":true}");
+      } else {
+        Serial.println("{\"ok\":true,\"cmd\":\"setConfig\",\"persisted\":false,\"warning\":\"nvs_save_failed\"}");
+        logEvent("warn", "nvs_save_failed");
+      }
     } else {
       replyError("setConfig", err);
     }
@@ -76,7 +93,7 @@ void serialProtocolPoll(LampConfig& cfg) {
     if (lineLen >= kLineMax - 1) {
       discarding = true;
       lineLen = 0;
-      Serial.println("{\"evt\":\"log\",\"level\":\"warn\",\"msg\":\"line too long\"}");
+      logEvent("warn", "line too long");
       continue;
     }
     lineBuf[lineLen++] = ch;

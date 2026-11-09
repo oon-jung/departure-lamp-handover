@@ -65,8 +65,11 @@ bool getBool(Ctx& x, JsonVariantConst v, bool& out, const char* msg) {
 bool getStr(Ctx& x, JsonVariantConst v, size_t minLen, size_t maxLen, bool asciiOnly, char* dst,
             const char* msg) {
   if (!v.is<const char*>()) return x.fail(msg);
-  const char* s = v.as<const char*>();
-  size_t n = strlen(s);
+  JsonString js = v.as<JsonString>();
+  const char* s = js.c_str();
+  size_t n = js.size();
+  // A decoded "\u0000" would make strlen() shorter than size(): reject embedded NULs.
+  if (s == nullptr || n != strlen(s)) return x.fail(msg);
   if (n < minLen || n > maxLen) return x.fail(msg);
   if (asciiOnly)
     for (size_t i = 0; i < n; i++)
@@ -74,6 +77,17 @@ bool getStr(Ctx& x, JsonVariantConst v, size_t minLen, size_t maxLen, bool ascii
   memcpy(dst, s, n);
   dst[n] = 0;
   return true;
+}
+
+// Exact full-length match of a JSON string against a name table; returns index or -1.
+int matchEnum(JsonVariantConst v, const char* const* names, int count) {
+  if (!v.is<const char*>()) return -1;
+  JsonString js = v.as<JsonString>();
+  for (int i = 0; i < count; i++) {
+    size_t len = strlen(names[i]);
+    if (js.size() == len && memcmp(js.c_str(), names[i], len) == 0) return i;
+  }
+  return -1;
 }
 
 #define U8(dst, v, lo, hi, msg)                           \
@@ -107,30 +121,23 @@ bool parseBehavior(Ctx& x, JsonVariantConst b, BehaviorSpec& o, const char* what
   // `what` is only used to choose static messages below.
   (void)what;
   if (!b.is<JsonObjectConst>()) return x.fail("behavior must be an object");
-  const char* m = b["motion"] | (const char*)nullptr;
-  if (!m) return x.fail("behavior.motion invalid");
-  if (!strcmp(m, "pointing")) o.motion = BehaviorSpec::Motion::Pointing;
-  else if (!strcmp(m, "nodding")) o.motion = BehaviorSpec::Motion::Nodding;
-  else if (!strcmp(m, "shaking")) o.motion = BehaviorSpec::Motion::Shaking;
-  else if (!strcmp(m, "none")) o.motion = BehaviorSpec::Motion::None;
-  else return x.fail("behavior.motion invalid");
-  const char* in = b["intensity"] | (const char*)nullptr;
-  if (!in) return x.fail("behavior.intensity invalid");
-  if (!strcmp(in, "low")) o.intensity = BehaviorSpec::Intensity::Low;
-  else if (!strcmp(in, "medium")) o.intensity = BehaviorSpec::Intensity::Medium;
-  else if (!strcmp(in, "high")) o.intensity = BehaviorSpec::Intensity::High;
-  else return x.fail("behavior.intensity invalid");
+  static const char* const kMotion[] = {"pointing", "nodding", "shaking", "none"};
+  static const char* const kIntensity[] = {"low", "medium", "high"};
+  int mi = matchEnum(b["motion"], kMotion, 4);
+  if (mi < 0) return x.fail("behavior.motion invalid");
+  o.motion = (BehaviorSpec::Motion)mi;
+  int ii = matchEnum(b["intensity"], kIntensity, 3);
+  if (ii < 0) return x.fail("behavior.intensity invalid");
+  o.intensity = (BehaviorSpec::Intensity)ii;
   U8(o.repeat, b["repeat"], 1, 5, "behavior.repeat out of range 1..5");
   U16_STEP20(o.durationMs, b["durationMs"], 500, 10000, "behavior.durationMs out of range 500..10000");
   JsonVariantConst led = b["led"];
   if (!led.is<JsonObjectConst>()) return x.fail("behavior.led missing");
   U8(o.led.brightness, led["brightness"], 0, 100, "behavior.led.brightness out of range 0..100");
-  const char* p = led["pattern"] | (const char*)nullptr;
-  if (!p) return x.fail("behavior.led.pattern invalid");
-  if (!strcmp(p, "steady")) o.led.pattern = LedSpec::Pattern::Steady;
-  else if (!strcmp(p, "pulse")) o.led.pattern = LedSpec::Pattern::Pulse;
-  else if (!strcmp(p, "blink")) o.led.pattern = LedSpec::Pattern::Blink;
-  else return x.fail("behavior.led.pattern invalid");
+  static const char* const kPattern[] = {"steady", "pulse", "blink"};
+  int pi = matchEnum(led["pattern"], kPattern, 3);
+  if (pi < 0) return x.fail("behavior.led.pattern invalid");
+  o.led.pattern = (LedSpec::Pattern)pi;
   if (!getBool(x, b["showReasonOnOled"], o.showReasonOnOled, "behavior.showReasonOnOled invalid"))
     return false;
   return true;
