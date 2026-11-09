@@ -29,7 +29,7 @@
 
 `@lamp/schema`를 바꾸면 같은 PR 안에서 다음을 모두 한다.
 
-1. `pnpm gen` 실행 (JSON Schema, 테스트 벡터 재생성)
+1. `pnpm gen` 실행 (패키지를 먼저 빌드한 뒤 JSON Schema, 테스트 벡터 재생성)
 2. 테스트 벡터(`packages/lamp-schema/vectors/*.json`) 갱신 확인
 3. `firmware/lamp-esp32/src/config/LampConfig.h` 갱신
 4. 설계서 §3을 갱신 대상으로 표시
@@ -45,7 +45,7 @@
 | Domain | `packages/lamp-schema`, `packages/behavior-engine` |
 | Infrastructure | `src/lib/transport/*`, `src/app/api/plan/route.ts`, `src/lib/anthropic.ts` |
 
-Domain 패키지는 React, DOM, Node API를 import하지 않는다. 루트 `eslint.config.mjs`의 `domainRestrictions`(`no-restricted-imports`: `react`, `react-dom`, `next`, `next/*`, `fs`, `path`, `node:*`)가 두 패키지의 `src/**/*.ts`에 적용된다. 규칙을 우회하지 말고 코드를 옮긴다.
+Domain 패키지는 React, DOM, Node API를 import하지 않는다. 루트 `eslint.config.mjs`의 `domainRestrictions`(`no-restricted-imports`: `react`, `react-dom`, `next`, `next/*`, `fs`, `path`, `node:*`)가 루트 설정에서 두 패키지의 `src/**/*.ts`(`packages/*/src/**/*.ts`)에 적용되어 `pnpm lint`와 CI에서 강제된다. 규칙을 우회하지 말고 코드를 옮긴다.
 
 ## 명령
 
@@ -53,9 +53,9 @@ Domain 패키지는 React, DOM, Node API를 import하지 않는다. 루트 `esli
 pnpm install          # 의존성 설치
 pnpm test             # 전체 워크스페이스 테스트
 pnpm build            # 전체 빌드
-pnpm lint             # ESLint
-pnpm gen              # JSON Schema와 테스트 벡터 재생성
-tools/check.sh        # install(frozen) + lint + test + build + pio test -e native
+pnpm lint             # ESLint (루트 + 각 워크스페이스 lint, apps/web은 eslint-config-next)
+pnpm gen              # 패키지 빌드 후 JSON Schema와 테스트 벡터 재생성
+tools/check.sh        # install(frozen) + 패키지 빌드 + lint + test + build + pio test -e native
 FULL=1 tools/check.sh # 위에 pio run -e esp32dev(ESP32 컴파일) 추가
 ```
 
