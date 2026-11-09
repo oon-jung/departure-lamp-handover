@@ -32,7 +32,8 @@ export class LampStateMachine {
   private lastIdleEntryMs: number | null = null;
   private prevPir = false;
   private prevDoor = false;
-  private gazeCursor = 0;
+  /** Item gazed at by the latest missing-item alert; rotation continues from it even if the list shrank. */
+  private lastGazeItem: ItemId | null = null;
   private lastRemaining: ItemId[] = [];
 
   constructor(
@@ -83,8 +84,8 @@ export class LampStateMachine {
             this.alert('allReady', nowMs, rem, null, events);
           } else {
             this.enter('MISSING', nowMs, rem, events);
-            this.gazeCursor = 0;
-            this.alert('missingItem', nowMs, rem, rem[0] ?? null, events);
+            this.lastGazeItem = rem[0] ?? null;
+            this.alert('missingItem', nowMs, rem, this.lastGazeItem, events);
           }
         }
         break;
@@ -124,8 +125,10 @@ export class LampStateMachine {
       this.lastAlertStartMs +
       Math.max(this.config.timing.repeatIntervalMs, behaviorTotalMs(spec));
     if (nowMs >= next) {
-      this.gazeCursor = (this.gazeCursor + 1) % rem.length;
-      this.alert('missingItem', nowMs, rem, rem[this.gazeCursor] ?? null, events);
+      // last gazed item was taken (indexOf === -1) → restart at the head of the list
+      const last = this.lastGazeItem === null ? -1 : rem.indexOf(this.lastGazeItem);
+      this.lastGazeItem = rem[(last + 1) % rem.length] ?? null;
+      this.alert('missingItem', nowMs, rem, this.lastGazeItem, events);
     }
   }
 

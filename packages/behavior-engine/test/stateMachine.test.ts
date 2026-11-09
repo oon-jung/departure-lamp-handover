@@ -171,4 +171,20 @@ describe('LampStateMachine', () => {
     expect(out).toEqual([]);
     expect(m.state).toBe('IDLE');
   });
+
+  it('gaze rotation continues from the last gazed item after the remaining list shrinks', () => {
+    // alerts at 700 / 15700 / 30700 gaze wallet, keys, umbrella; wallet is taken at 31000.
+    const ev = run(
+      DEFAULT_CONFIG,
+      [true, true, true],
+      [
+        { tMs: 500, type: 'pir', value: true },
+        { tMs: 31000, type: 'switch', index: 0, remaining: false },
+      ],
+      61000,
+    );
+    const gaze = alerts(ev, 'missingItem').map((a) => a.gazeItem);
+    // after umbrella the rotation wraps to keys, then umbrella: no repeat, no skip
+    expect(gaze).toEqual(['wallet', 'keys', 'umbrella', 'keys', 'umbrella']);
+  });
 });
