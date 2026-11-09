@@ -16,4 +16,13 @@ describe('generated JSON files are fresh (run `pnpm gen`)', () => {
       JSON.parse(JSON.stringify(zodToJsonSchema(LampPlanInputSchema, 'LampPlanInput'))),
     ));
   it('default-config.json', () => expect(read('default-config.json')).toEqual(DEFAULT_CONFIG));
+  it('firmware fixture default-config.json', () =>
+    expect(
+      JSON.parse(
+        readFileSync(
+          new URL('../../../firmware/lamp-esp32/test/fixtures/default-config.json', import.meta.url),
+          'utf8',
+        ),
+      ),
+    ).toEqual(DEFAULT_CONFIG));
 });

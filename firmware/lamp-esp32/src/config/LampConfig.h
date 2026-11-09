@@ -1,0 +1,41 @@
+#pragma once
+// Mirrors packages/lamp-schema LampConfig (schemaVersion 1). Field names follow the JSON.
+#include <stdint.h>
+
+struct ItemSlot {
+  char id[12];
+  char label[32];
+  char oledLabel[11];
+  bool enabled;
+  uint8_t switchIndex;
+};
+
+struct LedSpec {
+  uint8_t brightness;
+  enum class Pattern : uint8_t { Steady, Pulse, Blink } pattern;
+};
+
+struct BehaviorSpec {
+  enum class Motion : uint8_t { Pointing, Nodding, Shaking, None } motion;
+  enum class Intensity : uint8_t { Low, Medium, High } intensity;
+  uint8_t repeat;
+  uint16_t durationMs;
+  LedSpec led;
+  bool showReasonOnOled;
+};
+
+struct LampConfig {
+  uint8_t schemaVersion;
+  char name[32];
+  uint8_t itemCount;
+  ItemSlot items[3];
+  BehaviorSpec missingItem, allReady, doorWarning;
+  uint16_t checkDelayMs;
+  uint16_t repeatIntervalMs;
+  uint16_t presenceTimeoutMs;
+  uint16_t pirCooldownMs;
+  uint8_t idleLedBrightness;
+  uint8_t panRest, panUser, panSlots[3], tiltRest, tiltDown;
+};
+
+LampConfig defaultLampConfig();

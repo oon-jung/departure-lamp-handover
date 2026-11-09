@@ -11,3 +11,8 @@ const write = (name: string, value: unknown) =>
 write('lamp-config.schema.json', zodToJsonSchema(LampConfigSchema, 'LampConfig'));
 write('lamp-plan-input.schema.json', zodToJsonSchema(LampPlanInputSchema, 'LampPlanInput'));
 write('default-config.json', DEFAULT_CONFIG);
+
+// Firmware native tests read the same canonical default config as a fixture.
+const fwFixtureDir = new URL('../../../firmware/lamp-esp32/test/fixtures/', import.meta.url);
+mkdirSync(fwFixtureDir, { recursive: true });
+writeFileSync(new URL('default-config.json', fwFixtureDir), JSON.stringify(DEFAULT_CONFIG, null, 2) + '\n');
