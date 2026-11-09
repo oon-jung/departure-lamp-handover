@@ -7,7 +7,7 @@
   "primaryFeature": "departure-assistant-lamp",
   "features": {
     "departure-assistant-lamp": {
-      "phase": "design",
+      "phase": "do",
       "startedAt": "2026-11-09T06:51:51.000Z",
       "updatedAt": "2026-11-09T06:51:51.000Z",
       "documents": {
@@ -16,6 +16,50 @@
       },
       "matchRate": null,
       "iterationCount": 0
+    },
+    "foundation": {
+      "phase": "do",
+      "startedAt": "2026-11-09T06:51:51.000Z",
+      "updatedAt": "2026-11-09T06:51:51.000Z",
+      "documents": {
+        "plan": "docs/superpowers/plans/2026-11-09-lamp-foundation.md",
+        "design": "docs/superpowers/plans/2026-11-09-lamp-foundation.md"
+      },
+      "matchRate": null,
+      "iterationCount": 0
+    },
+    "web-app": {
+      "phase": "plan",
+      "startedAt": "2026-11-09T06:51:51.000Z",
+      "updatedAt": "2026-11-09T06:51:51.000Z",
+      "documents": {},
+      "matchRate": null,
+      "iterationCount": 0,
+      "blockedBy": [
+        "foundation"
+      ]
+    },
+    "simulation": {
+      "phase": "plan",
+      "startedAt": "2026-11-09T06:51:51.000Z",
+      "updatedAt": "2026-11-09T06:51:51.000Z",
+      "documents": {},
+      "matchRate": null,
+      "iterationCount": 0,
+      "blockedBy": [
+        "foundation"
+      ]
+    },
+    "firmware": {
+      "phase": "plan",
+      "startedAt": "2026-11-09T06:51:51.000Z",
+      "updatedAt": "2026-11-09T06:51:51.000Z",
+      "documents": {},
+      "matchRate": null,
+      "iterationCount": 0,
+      "blockedBy": [
+        "foundation"
+      ]
     }
   },
   "pipeline": {

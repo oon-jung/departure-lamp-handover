@@ -1,0 +1,12 @@
+# 구현 계획 목록
+
+| 계획 | 파일 | 범위 | 트랙 | 상태 |
+|------|------|------|------|------|
+| Foundation | [2026-11-09-lamp-foundation.md](2026-11-09-lamp-foundation.md) | 모노레포, `@lamp/schema` 계약, 동작 엔진과 골든 벡터, 웹/펌웨어 스켈레톤, CLAUDE.md 계층과 CI, BOM | 공통 | 진행 중 (do) |
+| Plan 2 — Web app | `2026-11-xx-lamp-web.md` | `/chat` Claude tool use, `/customize`, `/apply` Web Serial 전송 | A | 미작성 (2주차 착수 시) |
+| Plan 3 — Simulation | `2026-11-xx-lamp-sim.md` | `/simulate` R3F `LampModel`, `TimelinePlayer`, `ScenarioPicker` | B | 미작성 (2주차 착수 시) |
+| Plan 4 — Firmware | `2026-11-xx-lamp-firmware.md` | Sensors, StateMachine, MotionPlayer, Actuators, 전체 SerialProtocol, NVS, HIL 확인 | C | 미작성 (2주차 착수 시) |
+
+후속 계획은 Foundation이 만든 인터페이스를 사용하며, 벡터 재생성 없이 `@lamp/schema`를 바꾸지 않는다.
+
+통합 마일스톤 (기획서 §8, 3주차): Plan 2 `/apply` -> Plan 4 장치 -> 실제 램프에서 `TWO_MISSING_REPEAT` 재현, Plan 3과 실제 램프를 나란히 녹화.
