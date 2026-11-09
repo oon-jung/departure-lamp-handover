@@ -1,0 +1,150 @@
+import { MOTION_CONSTANTS } from '@lamp/schema';
+import type { BehaviorSpec, ItemId, LampConfig, Situation } from '@lamp/schema';
+import type { LampState, MachineEvent, SensorSnapshot } from './types.js';
+
+export function behaviorTotalMs(spec: BehaviorSpec): number {
+  return MOTION_CONSTANTS.gazeMoveMs + spec.durationMs + MOTION_CONSTANTS.returnMs;
+}
+
+export function remainingItems(
+  config: LampConfig,
+  remaining: [boolean, boolean, boolean],
+): ItemId[] {
+  const out: ItemId[] = [];
+  for (const item of config.items) {
+    if (item.enabled && remaining[item.switchIndex]) out.push(item.id);
+  }
+  return out;
+}
+
+function sameList(a: ItemId[], b: ItemId[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+export class LampStateMachine {
+  private _state: LampState = 'IDLE';
+  private armed: boolean;
+  private stateEnteredMs = 0;
+  private lastAlertStartMs = 0;
+  private lastPirTrueMs = 0;
+  private lastIdleEntryMs: number | null = null;
+  private prevPir = false;
+  private prevDoor = false;
+  private gazeCursor = 0;
+  private lastRemaining: ItemId[] = [];
+
+  constructor(
+    private readonly config: LampConfig,
+    options?: { armed?: boolean },
+  ) {
+    this.armed = options?.armed ?? true;
+  }
+
+  get state(): LampState {
+    return this._state;
+  }
+
+  setArmed(armed: boolean): void {
+    this.armed = armed;
+  }
+
+  tick(nowMs: number, sensors: SensorSnapshot): MachineEvent[] {
+    const pirRise = sensors.pir && !this.prevPir;
+    const doorRise = sensors.door && !this.prevDoor;
+    // Edge history is updated even while disarmed so arming never fires stale edges.
+    this.prevPir = sensors.pir;
+    this.prevDoor = sensors.door;
+    if (!this.armed) return [];
+    if (sensors.pir) this.lastPirTrueMs = nowMs;
+
+    const events: MachineEvent[] = [];
+    const rem = remainingItems(this.config, sensors.remaining);
+
+    if (doorRise && rem.length > 0 && this._state !== 'DOOR_WARNING') {
+      this.enter('DOOR_WARNING', nowMs, rem, events);
+      this.alert('doorWarning', nowMs, rem, rem[0] ?? null, events);
+      return events;
+    }
+
+    switch (this._state) {
+      case 'IDLE': {
+        const cooled =
+          this.lastIdleEntryMs === null ||
+          nowMs - this.lastIdleEntryMs >= this.config.timing.pirCooldownMs;
+        if (pirRise && cooled) this.enter('CHECKING', nowMs, rem, events);
+        break;
+      }
+      case 'CHECKING':
+        if (nowMs - this.stateEnteredMs >= this.config.timing.checkDelayMs) {
+          if (rem.length === 0) {
+            this.enter('ALL_READY', nowMs, rem, events);
+            this.alert('allReady', nowMs, rem, null, events);
+          } else {
+            this.enter('MISSING', nowMs, rem, events);
+            this.gazeCursor = 0;
+            this.alert('missingItem', nowMs, rem, rem[0] ?? null, events);
+          }
+        }
+        break;
+      case 'ALL_READY':
+        if (nowMs - this.lastAlertStartMs >= behaviorTotalMs(this.config.behaviors.allReady)) {
+          this.enter('IDLE', nowMs, rem, events);
+        }
+        break;
+      case 'DOOR_WARNING':
+        if (nowMs - this.lastAlertStartMs >= behaviorTotalMs(this.config.behaviors.doorWarning)) {
+          this.enter('IDLE', nowMs, rem, events);
+        }
+        break;
+      case 'MISSING':
+        this.tickMissing(nowMs, rem, events);
+        break;
+    }
+    return events;
+  }
+
+  private tickMissing(nowMs: number, rem: ItemId[], events: MachineEvent[]): void {
+    if (nowMs - this.lastPirTrueMs >= this.config.timing.presenceTimeoutMs) {
+      this.enter('IDLE', nowMs, rem, events);
+      return;
+    }
+    if (rem.length === 0) {
+      this.enter('ALL_READY', nowMs, rem, events);
+      this.alert('allReady', nowMs, rem, null, events);
+      return;
+    }
+    if (!sameList(rem, this.lastRemaining)) {
+      this.lastRemaining = rem;
+      events.push({ type: 'state', tMs: nowMs, state: 'MISSING', remaining: rem });
+    }
+    const spec = this.config.behaviors.missingItem;
+    const next =
+      this.lastAlertStartMs +
+      Math.max(this.config.timing.repeatIntervalMs, behaviorTotalMs(spec));
+    if (nowMs >= next) {
+      this.gazeCursor = (this.gazeCursor + 1) % rem.length;
+      this.alert('missingItem', nowMs, rem, rem[this.gazeCursor] ?? null, events);
+    }
+  }
+
+  private enter(next: LampState, nowMs: number, rem: ItemId[], events: MachineEvent[]): void {
+    if (next === 'IDLE' && this._state !== 'IDLE') this.lastIdleEntryMs = nowMs;
+    this._state = next;
+    this.stateEnteredMs = nowMs;
+    this.lastRemaining = rem;
+    events.push({ type: 'state', tMs: nowMs, state: next, remaining: rem });
+  }
+
+  private alert(
+    situation: Situation,
+    nowMs: number,
+    rem: ItemId[],
+    gazeItem: ItemId | null,
+    events: MachineEvent[],
+  ): void {
+    this.lastAlertStartMs = nowMs;
+    events.push({ type: 'alert', tMs: nowMs, situation, remaining: rem, gazeItem });
+  }
+}
