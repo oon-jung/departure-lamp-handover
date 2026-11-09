@@ -14,12 +14,14 @@
   "scripts": {
     "test": "vitest run",
     "build": "tsc -p tsconfig.json",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "gen": "tsx scripts/gen-vectors.ts"
   },
   "dependencies": {
     "@lamp/schema": "workspace:*"
   },
   "devDependencies": {
+    "tsx": "^4.0.0",
     "vitest": "^2.0.0"
   }
 }

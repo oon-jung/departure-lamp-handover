@@ -1,0 +1,234 @@
+{
+  "id": "ALL_PACKED__shaking",
+  "config": {
+    "schemaVersion": 1,
+    "name": "기본 설정",
+    "items": [
+      {
+        "id": "wallet",
+        "label": "지갑",
+        "oledLabel": "Wallet",
+        "enabled": true,
+        "switchIndex": 0
+      },
+      {
+        "id": "keys",
+        "label": "열쇠",
+        "oledLabel": "Keys",
+        "enabled": true,
+        "switchIndex": 1
+      },
+      {
+        "id": "umbrella",
+        "label": "우산",
+        "oledLabel": "Umbrella",
+        "enabled": true,
+        "switchIndex": 2
+      }
+    ],
+    "behaviors": {
+      "missingItem": {
+        "motion": "shaking",
+        "intensity": "medium",
+        "repeat": 2,
+        "durationMs": 5000,
+        "led": {
+          "brightness": 80,
+          "pattern": "pulse"
+        },
+        "showReasonOnOled": true
+      },
+      "allReady": {
+        "motion": "nodding",
+        "intensity": "medium",
+        "repeat": 2,
+        "durationMs": 2500,
+        "led": {
+          "brightness": 60,
+          "pattern": "steady"
+        },
+        "showReasonOnOled": true
+      },
+      "doorWarning": {
+        "motion": "shaking",
+        "intensity": "high",
+        "repeat": 3,
+        "durationMs": 4000,
+        "led": {
+          "brightness": 100,
+          "pattern": "blink"
+        },
+        "showReasonOnOled": true
+      }
+    },
+    "timing": {
+      "checkDelayMs": 200,
+      "repeatIntervalMs": 15000,
+      "presenceTimeoutMs": 20000,
+      "pirCooldownMs": 3000
+    },
+    "idle": {
+      "ledBrightness": 30
+    },
+    "calibration": {
+      "pan": {
+        "rest": 90,
+        "user": 90,
+        "slots": [
+          50,
+          90,
+          130
+        ]
+      },
+      "tilt": {
+        "rest": 90,
+        "down": 110
+      }
+    }
+  },
+  "scenario": {
+    "id": "ALL_PACKED",
+    "label": "Everything packed",
+    "initialRemaining": [
+      false,
+      false,
+      false
+    ],
+    "events": [
+      {
+        "tMs": 500,
+        "type": "pir",
+        "value": true
+      },
+      {
+        "tMs": 3000,
+        "type": "pir",
+        "value": false
+      }
+    ],
+    "endMs": 6000
+  },
+  "tolerance": {
+    "angleDeg": 2,
+    "timeMs": 40
+  },
+  "expected": {
+    "stateTransitions": [
+      {
+        "tMs": 500,
+        "state": "CHECKING",
+        "remaining": []
+      },
+      {
+        "tMs": 700,
+        "state": "ALL_READY",
+        "remaining": []
+      },
+      {
+        "tMs": 4000,
+        "state": "IDLE",
+        "remaining": []
+      }
+    ],
+    "keyframes": [
+      {
+        "tMs": 0,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": null
+      },
+      {
+        "tMs": 500,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": null
+      },
+      {
+        "tMs": 700,
+        "pan": 90,
+        "tilt": 90,
+        "led": 60,
+        "oledText": "All set!"
+      },
+      {
+        "tMs": 1000,
+        "pan": 90,
+        "tilt": 90,
+        "led": 60,
+        "oledText": "All set!"
+      },
+      {
+        "tMs": 1500,
+        "pan": 90,
+        "tilt": 105,
+        "led": 60,
+        "oledText": "All set!"
+      },
+      {
+        "tMs": 2000,
+        "pan": 90,
+        "tilt": 110,
+        "led": 60,
+        "oledText": "All set!"
+      },
+      {
+        "tMs": 2500,
+        "pan": 90,
+        "tilt": 90,
+        "led": 60,
+        "oledText": "All set!"
+      },
+      {
+        "tMs": 3000,
+        "pan": 90,
+        "tilt": 90,
+        "led": 60,
+        "oledText": "All set!"
+      },
+      {
+        "tMs": 3500,
+        "pan": 90,
+        "tilt": 90,
+        "led": 60,
+        "oledText": "All set!"
+      },
+      {
+        "tMs": 4000,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": null
+      },
+      {
+        "tMs": 4500,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": null
+      },
+      {
+        "tMs": 5000,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": null
+      },
+      {
+        "tMs": 5500,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": null
+      },
+      {
+        "tMs": 6000,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": null
+      }
+    ]
+  }
+}

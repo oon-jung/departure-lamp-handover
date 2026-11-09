@@ -33,6 +33,9 @@ importers:
         specifier: workspace:*
         version: link:../lamp-schema
     devDependencies:
+      tsx:
+        specifier: ^4.0.0
+        version: 4.23.15
       vitest:
         specifier: ^2.0.0
         version: 2.1.9

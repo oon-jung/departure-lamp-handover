@@ -4,3 +4,5 @@ export { restPose, resolveGaze, oledTextFor } from './gaze.js';
 export type { Pose } from './gaze.js';
 export { ledAt } from './led.js';
 export { buildMotion } from './motion.js';
+export { buildTimeline } from './timeline.js';
+export type { Timeline, Vector } from './timeline.js';
