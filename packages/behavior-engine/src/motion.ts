@@ -1,0 +1,96 @@
+import { INTENSITY_SCALE, MOTION_CONSTANTS } from '@lamp/schema';
+import type { BehaviorSpec, ItemId, LampConfig, Situation } from '@lamp/schema';
+import { resolveGaze, restPose } from './gaze.js';
+import type { Pose } from './gaze.js';
+import { ledAt } from './led.js';
+import { behaviorTotalMs } from './stateMachine.js';
+import type { Keyframe } from './types.js';
+
+export { oledTextFor } from './gaze.js';
+
+const ease = (t: number): number => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+const lerp = (a: number, b: number, f: number): number => a + (b - a) * f;
+const angle = (v: number): number => Math.min(180, Math.max(0, Math.round(v)));
+
+/** Pan/tilt offset (degrees, before clamping) at tMain ms into the main segment. */
+function oscillation(
+  spec: BehaviorSpec,
+  tMain: number,
+  sign: number,
+): { dPan: number; dTilt: number } {
+  const k = MOTION_CONSTANTS;
+  const { amp, speed } = INTENSITY_SCALE[spec.intensity];
+  const zero = { dPan: 0, dTilt: 0 };
+  switch (spec.motion) {
+    case 'nodding': {
+      const cycle = k.nodCycleMs / speed;
+      if (tMain >= Math.min(spec.repeat * cycle, spec.durationMs)) return zero;
+      const dip = (1 - Math.cos((2 * Math.PI * tMain) / cycle)) / 2;
+      return { dPan: 0, dTilt: k.nodDepthDeg * amp * sign * dip };
+    }
+    case 'shaking': {
+      const cycle = (2 * k.shakeHalfCycleMs) / speed;
+      if (tMain >= Math.min(spec.repeat * cycle, spec.durationMs)) return zero;
+      return { dPan: k.shakeAmpDeg * amp * Math.sin((2 * Math.PI * tMain) / cycle), dTilt: 0 };
+    }
+    case 'pointing': {
+      const interval = k.tapIntervalMs / speed;
+      const n = Math.floor(tMain / interval);
+      if (n < 1 || n > spec.repeat - 1) return zero;
+      const u = tMain - n * interval;
+      // a tap that would extend past durationMs is cut
+      if (u >= k.tapMs || n * interval + k.tapMs > spec.durationMs) return zero;
+      return { dPan: 0, dTilt: k.tapDeg * amp * sign * Math.sin((Math.PI * u) / k.tapMs) };
+    }
+    case 'none':
+      return zero;
+  }
+}
+
+export function buildMotion(
+  config: LampConfig,
+  situation: Situation,
+  gazeItem: ItemId | null,
+  startMs: number,
+  oledText: string | null,
+): Keyframe[] {
+  const spec = config.behaviors[situation];
+  const k = MOTION_CONSTANTS;
+  const rest: Pose = restPose(config);
+  const gaze = resolveGaze(config, situation, gazeItem);
+  const sign = config.calibration.tilt.down >= config.calibration.tilt.rest ? 1 : -1;
+  const total = behaviorTotalMs(spec);
+  const mainEnd = k.gazeMoveMs + spec.durationMs;
+  const ledAtMainEnd = ledAt(spec, mainEnd);
+  const out: Keyframe[] = [];
+
+  for (let t = 0; t <= total; t += k.tickMs) {
+    let pan: number;
+    let tilt: number;
+    let led: number;
+    if (t < k.gazeMoveMs) {
+      const f = ease(t / k.gazeMoveMs);
+      pan = lerp(rest.pan, gaze.pan, f);
+      tilt = lerp(rest.tilt, gaze.tilt, f);
+      led = ledAt(spec, t);
+    } else if (t < mainEnd) {
+      const o = oscillation(spec, t - k.gazeMoveMs, sign);
+      pan = gaze.pan + o.dPan;
+      tilt = gaze.tilt + o.dTilt;
+      led = ledAt(spec, t);
+    } else {
+      const f = ease((t - mainEnd) / k.returnMs);
+      pan = lerp(gaze.pan, rest.pan, f);
+      tilt = lerp(gaze.tilt, rest.tilt, f);
+      led = lerp(ledAtMainEnd, config.idle.ledBrightness, f);
+    }
+    out.push({
+      tMs: startMs + t,
+      pan: angle(pan),
+      tilt: angle(tilt),
+      led: Math.min(100, Math.max(0, Math.round(led))),
+      oledText,
+    });
+  }
+  return out;
+}
