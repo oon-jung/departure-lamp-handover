@@ -17,6 +17,11 @@ const withMissing = (patch: object) => ({
 });
 
 describe('LampConfigSchema', () => {
+  it('requires 20 ms multiples for durationMs', () => {
+    expect(parse(withMissing({ durationMs: 4321 }))).toBe(false);
+    expect(parse(withMissing({ durationMs: 4320 }))).toBe(true);
+  });
+
   it('default config validates', () => expect(parse(DEFAULT_CONFIG)).toBe(true));
 
   it('rejects non-ascii oledLabel', () =>

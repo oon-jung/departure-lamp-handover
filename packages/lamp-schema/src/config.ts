@@ -24,7 +24,7 @@ export const BehaviorSpecSchema = z
     motion: MotionTypeSchema,
     intensity: IntensitySchema,
     repeat: z.number().int().min(1).max(5),
-    durationMs: z.number().int().min(500).max(10000),
+    durationMs: z.number().int().min(500).max(10000).multipleOf(20),
     led: z
       .object({
         brightness: z.number().int().min(0).max(100),
@@ -63,10 +63,10 @@ export const LampConfigSchema = z
       .strict(),
     timing: z
       .object({
-        checkDelayMs: z.number().int().min(0).max(3000),
-        repeatIntervalMs: z.number().int().min(1000).max(120000),
-        presenceTimeoutMs: z.number().int().min(1000).max(300000),
-        pirCooldownMs: z.number().int().min(0).max(60000),
+        checkDelayMs: z.number().int().min(0).max(3000).multipleOf(20),
+        repeatIntervalMs: z.number().int().min(1000).max(120000).multipleOf(20),
+        presenceTimeoutMs: z.number().int().min(1000).max(300000).multipleOf(20),
+        pirCooldownMs: z.number().int().min(0).max(60000).multipleOf(20),
       })
       .strict(),
     idle: z.object({ ledBrightness: z.number().int().min(0).max(100) }).strict(),
