@@ -9,7 +9,7 @@
 - `scenario`: 입력 이벤트(`pir`, `switch`, `door`)와 초기 상태, 종료 시각 `endMs`
 - `tolerance`: `{ angleDeg: 2, timeMs: 40 }`
 - `expected.stateTransitions`: `{ tMs, state, remaining }` 목록 (MISSING 중 남은 물건 목록 변경도 포함)
-- `expected.keyframes`: `{ tMs, pan, tilt, led, oledText }`, 500 ms 간격 + 모든 상태 전이 시각
+- `expected.keyframes`: `{ tMs, pan, tilt, led, oledText }`, 500 ms 간격 + 모든 상태 전이 시각 (+ 동작 중 IDLE 진입이면 진입 + 200 ms, 아래 규칙 1)
 
 ## 비교 방법
 
@@ -18,3 +18,18 @@
 1. `evt:state`: 상태와 시각 순서가 `stateTransitions`와 일치해야 하며, 시각 오차는 ±40 ms 이내입니다.
 2. `evt:keyframe`: 각 기대 키프레임의 `tMs` 기준 ±40 ms 안의 로그와 비교합니다. `pan`/`tilt`는 ±2도 이내, `led`와 `oledText`는 정확히 일치해야 합니다.
 3. 엔진 틱은 20 ms 단위이며, `durationMs`와 `timing.*Ms`는 20의 배수입니다.
+
+## 엔진 규칙 (펌웨어가 그대로 이식할 것)
+
+1. **IDLE 진입 시 동작 절단 + 400 ms 복귀.** 어떤 상태에서든 IDLE로 들어가는 틱에 재생 중인 모션을 끊고, 그 틱의 키프레임(pan, tilt, led)에서 rest 자세(`calibration.pan.rest`, `calibration.tilt.rest`)와 `idle.ledBrightness`로 400 ms(`MOTION_CONSTANTS.returnMs`) ease-in-out 보간한다. 진입 틱이 f=0, 진입 + 400 ms 틱이 정확히 rest다. `oledText`는 IDLE 진입 틱부터 `null`이고, 이후 상태는 IDLE이다. ALL_READY/DOOR_WARNING은 동작이 끝난 틱에 IDLE로 가므로 이미 rest라 변화가 없다. 실제로 걸리는 경우는 MISSING 중 `presenceTimeoutMs` 만료(사람이 물건 없이 떠남)다. 구현: `buildReturnToRest()` (`packages/behavior-engine/src/motion.ts`).
+
+## 시나리오 프리셋
+
+| 시나리오 | 벡터 | 확인하는 것 |
+|----------|------|-------------|
+| `ITEM_MISSING_KEYS` | `__pointing` `__nodding` `__shaking` | 열쇠 누락 알림, missingItem 모션 3종 |
+| `ALL_PACKED` | `__pointing` `__nodding` `__shaking` | 모두 챙김 → ALL_READY → IDLE |
+| `DOOR_OPEN_WARNING` | `__pointing` `__nodding` `__shaking` | 문 열림 선점(preempt) |
+| `PICKUP_DURING_ALERT` | `__default` | 알림 중 물건 집음 → ALL_READY |
+| `TWO_MISSING_REPEAT` | `__default` | 재알림 간격, gaze 순환 |
+| `PRESENCE_TIMEOUT_MID_MOTION` | `__default` | PIR 500→1000 ms, 두 번째 알림(15700) 재생 중 20980에 presence timeout → IDLE, 규칙 1 |

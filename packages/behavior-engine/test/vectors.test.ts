@@ -19,7 +19,7 @@ function expectedConfig(id: string): LampConfig {
 }
 
 describe('golden vectors', () => {
-  it('has 11 vector files', () => expect(files).toHaveLength(11));
+  it('has 12 vector files', () => expect(files).toHaveLength(12));
 
   for (const f of files) {
     it(`${f} matches rebuilt timeline`, () => {

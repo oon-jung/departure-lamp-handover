@@ -94,3 +94,26 @@ export function buildMotion(
   }
   return out;
 }
+
+/**
+ * IDLE-entry splice (design §11 decision, vectors README): the running motion is cut and the
+ * lamp eases from `from` (the frame shown on the IDLE entry tick) to the rest pose and
+ * `idle.ledBrightness` over `MOTION_CONSTANTS.returnMs`. Frame 0 is `from` itself; the last
+ * frame (startMs + returnMs) is exactly rest. oledText is null throughout (IDLE clears the OLED).
+ */
+export function buildReturnToRest(config: LampConfig, from: Keyframe, startMs: number): Keyframe[] {
+  const k = MOTION_CONSTANTS;
+  const rest: Pose = restPose(config);
+  const out: Keyframe[] = [];
+  for (let t = 0; t <= k.returnMs; t += k.tickMs) {
+    const f = ease(t / k.returnMs);
+    out.push({
+      tMs: startMs + t,
+      pan: angle(lerp(from.pan, rest.pan, f)),
+      tilt: angle(lerp(from.tilt, rest.tilt, f)),
+      led: Math.min(100, Math.max(0, Math.round(lerp(from.led, config.idle.ledBrightness, f)))),
+      oledText: null,
+    });
+  }
+  return out;
+}

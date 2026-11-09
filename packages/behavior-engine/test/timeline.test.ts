@@ -76,4 +76,25 @@ describe('buildTimeline', () => {
     const t = buildTimeline(DEFAULT_CONFIG, scenario('PICKUP_DURING_ALERT'));
     expect(at(t, 2500)).toMatchObject({ led: 60, oledText: 'All set!' });
   });
+
+  it('PRESENCE_TIMEOUT_MID_MOTION: IDLE entry cuts the alert and eases to rest within 400 ms', () => {
+    const t = buildTimeline(DEFAULT_CONFIG, scenario('PRESENCE_TIMEOUT_MID_MOTION'));
+    expect(trans(t)).toEqual([
+      ['CHECKING', 500],
+      ['MISSING', 700],
+      ['IDLE', 20980],
+    ]);
+    const idleMs = 20980;
+    // still mid-alert (gaze held on keys) on the entry tick
+    expect(at(t, idleMs)).toMatchObject({ pan: 90, tilt: 110, oledText: null });
+    const rest = { pan: 90, tilt: 90, led: DEFAULT_CONFIG.idle.ledBrightness, oledText: null };
+    // rest pose and idle LED reached 400 ms after entry (exact ±1 tick) and held to the end
+    for (let ms = idleMs + 400 + 20; ms <= t.endMs; ms += 20) expect(at(t, ms)).toMatchObject(rest);
+    expect(at(t, idleMs + 400)).toMatchObject(rest);
+    // the ease is monotonic: no frame after entry is further from rest than the entry frame
+    for (let ms = idleMs; ms < idleMs + 400; ms += 20) {
+      expect(at(t, ms + 20).tilt).toBeLessThanOrEqual(at(t, ms).tilt);
+      expect(at(t, ms).oledText).toBeNull();
+    }
+  });
 });

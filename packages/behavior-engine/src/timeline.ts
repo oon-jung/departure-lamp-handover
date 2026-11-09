@@ -1,7 +1,7 @@
 import type { ItemId, LampConfig, Scenario, ScenarioEvent } from '@lamp/schema';
 import { MOTION_CONSTANTS } from '@lamp/schema';
 import { oledTextFor, restPose } from './gaze.js';
-import { buildMotion } from './motion.js';
+import { buildMotion, buildReturnToRest } from './motion.js';
 import { LampStateMachine, remainingItems } from './stateMachine.js';
 import type { Keyframe, LampState, SensorSnapshot } from './types.js';
 
@@ -57,6 +57,19 @@ export function buildTimeline(config: LampConfig, scenario: Scenario): Timeline 
     for (const ev of machine.tick(t, snap)) {
       if (ev.type === 'state') {
         stateTransitions.push({ tMs: ev.tMs, state: ev.state, remaining: ev.remaining });
+        if (ev.state === 'IDLE') {
+          // IDLE entry truncates whatever motion is running and eases to rest (README rule).
+          // When the motion has already returned (ALL_READY/DOOR_WARNING end) this is a no-op.
+          const from = motion[i] ?? {
+            tMs: t,
+            pan: rest.pan,
+            tilt: rest.tilt,
+            led: config.idle.ledBrightness,
+            oledText: null,
+          };
+          const kfs = buildReturnToRest(config, from, t);
+          for (let j = i; j < count; j++) motion[j] = kfs[j - i] ?? null;
+        }
       } else {
         const kfs = buildMotion(
           config,

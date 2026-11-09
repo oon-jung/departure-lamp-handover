@@ -31,7 +31,8 @@ export type ScenarioId =
   | 'ALL_PACKED'
   | 'DOOR_OPEN_WARNING'
   | 'PICKUP_DURING_ALERT'
-  | 'TWO_MISSING_REPEAT';
+  | 'TWO_MISSING_REPEAT'
+  | 'PRESENCE_TIMEOUT_MID_MOTION';
 
 export const SCENARIOS: Record<ScenarioId, Scenario> = {
   ITEM_MISSING_KEYS: {
@@ -76,6 +77,18 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
     label: 'Two items missing, repeat alert',
     initialRemaining: [true, true, false],
     events: [{ tMs: 500, type: 'pir', value: true }],
+    endMs: 24000,
+  },
+  // Person leaves without the keys: last PIR high at 980, so the presence timeout (20000)
+  // fires at 20980 while the second alert (15700..21500) is still holding the gaze.
+  PRESENCE_TIMEOUT_MID_MOTION: {
+    id: 'PRESENCE_TIMEOUT_MID_MOTION',
+    label: 'Person leaves mid re-alert',
+    initialRemaining: [false, true, false],
+    events: [
+      { tMs: 500, type: 'pir', value: true },
+      { tMs: 1000, type: 'pir', value: false },
+    ],
     endMs: 24000,
   },
 };
