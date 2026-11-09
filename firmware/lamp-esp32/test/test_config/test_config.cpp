@@ -196,6 +196,47 @@ void test_timing_boundaries() {
   TEST_ASSERT_TRUE(parses(replaceOnce(f, "\"pirCooldownMs\": 3000", "\"pirCooldownMs\": 0")));
   TEST_ASSERT_TRUE(parseFails(replaceOnce(f, "\"repeatIntervalMs\": 15000", "\"repeatIntervalMs\": 1010"), "repeatIntervalMs"));
 }
+static std::string repeatUtf8(const char* ch, int n) {
+  std::string out;
+  for (int i = 0; i < n; i++) out += ch;
+  return out;
+}
+static const char* kGa = "\xEA\xB0\x80";  // U+AC00 "가", 3 UTF-8 bytes
+static const char* kDefaultName = "\"name\": \"\xEA\xB8\xB0\xEB\xB3\xB8 \xEC\x84\xA4\xEC\xA0\x95\"";
+
+void test_korean_name_20_chars_round_trips() {
+  std::string name = repeatUtf8(kGa, 20);  // schema max 20 chars = 60 bytes
+  std::string json = replaceOnce(readFixture(), kDefaultName, "\"name\": \"" + name + "\"");
+  TEST_ASSERT_TRUE(json.find(name) != std::string::npos);
+  LampConfig a{}, b{};
+  const char* err = nullptr;
+  TEST_ASSERT_TRUE_MESSAGE(parseLampConfig(json.c_str(), a, &err), err ? err : "");
+  TEST_ASSERT_EQUAL_STRING(name.c_str(), a.name);
+  std::string out;
+  serializeLampConfigToString(a, out);
+  TEST_ASSERT_TRUE_MESSAGE(parseLampConfig(out.c_str(), b, &err), err ? err : "");
+  TEST_ASSERT_EQUAL_STRING(name.c_str(), b.name);
+}
+void test_reject_name_over_63_bytes() {
+  // Buffer is 64 bytes: 63 bytes is the firmware limit (schema-valid names are <= 60 bytes).
+  std::string at63 = repeatUtf8(kGa, 21);
+  TEST_ASSERT_TRUE(parses(replaceOnce(readFixture(), kDefaultName, "\"name\": \"" + at63 + "\"")));
+  TEST_ASSERT_TRUE(parseFails(replaceOnce(readFixture(), kDefaultName, "\"name\": \"" + at63 + "x\""), "name"));
+}
+void test_korean_label_12_chars_round_trips() {
+  std::string label = repeatUtf8(kGa, 12);  // schema max 12 chars = 36 bytes
+  std::string json = replaceOnce(readFixture(), "\"\xEC\x97\xB4\xEC\x87\xA0\"", "\"" + label + "\"");
+  LampConfig a{};
+  const char* err = nullptr;
+  TEST_ASSERT_TRUE_MESSAGE(parseLampConfig(json.c_str(), a, &err), err ? err : "");
+  TEST_ASSERT_EQUAL_STRING(label.c_str(), a.items[1].label);
+  TEST_ASSERT_TRUE(parseFails(replaceOnce(readFixture(), "\"\xEC\x97\xB4\xEC\x87\xA0\"",
+                                          "\"" + repeatUtf8("z", 40) + "\""),
+                              "label"));
+}
+void test_reject_control_byte_oled_label() {
+  TEST_ASSERT_TRUE(parseFails(replaceOnce(readFixture(), "\"Keys\"", "\"K\\tys\""), "oledLabel"));
+}
 void test_reject_non_ascii_oled_label() {
   TEST_ASSERT_TRUE(parseFails(replaceOnce(readFixture(), "\"Keys\"", "\"K\xC3\xA9ys\""), "oledLabel"));
 }
@@ -220,5 +261,9 @@ int main() {
   RUN_TEST(test_reject_items_length_0_and_4);
   RUN_TEST(test_timing_boundaries);
   RUN_TEST(test_reject_non_ascii_oled_label);
+  RUN_TEST(test_korean_name_20_chars_round_trips);
+  RUN_TEST(test_reject_name_over_63_bytes);
+  RUN_TEST(test_korean_label_12_chars_round_trips);
+  RUN_TEST(test_reject_control_byte_oled_label);
   return UNITY_END();
 }

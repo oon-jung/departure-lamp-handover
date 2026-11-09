@@ -24,6 +24,17 @@ describe('LampConfigSchema', () => {
 
   it('default config validates', () => expect(parse(DEFAULT_CONFIG)).toBe(true));
 
+  it('bounds name to 20 characters (firmware buffer: 20 × 3 UTF-8 bytes + NUL)', () => {
+    expect(parse({ ...DEFAULT_CONFIG, name: '가'.repeat(20) })).toBe(true);
+    expect(parse({ ...DEFAULT_CONFIG, name: '가'.repeat(21) })).toBe(false);
+  });
+
+  it('bounds item label to 12 characters', () => {
+    const slot = DEFAULT_CONFIG.items[0];
+    expect(ItemSlotSchema.safeParse({ ...slot, label: '가'.repeat(12) }).success).toBe(true);
+    expect(ItemSlotSchema.safeParse({ ...slot, label: '가'.repeat(13) }).success).toBe(false);
+  });
+
   it('rejects non-ascii oledLabel', () =>
     expect(
       ItemSlotSchema.safeParse({ ...DEFAULT_CONFIG.items[0], oledLabel: '지갑' }).success,

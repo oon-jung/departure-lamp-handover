@@ -6,7 +6,8 @@
       "properties": {
         "name": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "maxLength": 20
         },
         "items": {
           "type": "array",
@@ -25,7 +26,8 @@
               },
               "label": {
                 "type": "string",
-                "minLength": 1
+                "minLength": 1,
+                "maxLength": 12
               },
               "oledLabel": {
                 "type": "string",

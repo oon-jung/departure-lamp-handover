@@ -4,7 +4,7 @@
 
 struct ItemSlot {
   char id[12];
-  char label[32];
+  char label[40];  // schema max 12 chars × 3 UTF-8 bytes + NUL
   char oledLabel[11];
   bool enabled;
   uint8_t switchIndex;
@@ -26,7 +26,7 @@ struct BehaviorSpec {
 
 struct LampConfig {
   uint8_t schemaVersion;
-  char name[32];
+  char name[64];  // schema max 20 chars × 3 UTF-8 bytes + NUL
   uint8_t itemCount;
   ItemSlot items[3];
   BehaviorSpec missingItem, allReady, doorWarning;

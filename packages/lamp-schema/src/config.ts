@@ -12,7 +12,8 @@ export type Situation = (typeof SITUATIONS)[number];
 export const ItemSlotSchema = z
   .object({
     id: ItemIdSchema,
-    label: z.string().min(1),
+    // max 12 chars: firmware ItemSlot.label is 12 × 3 UTF-8 bytes + NUL (LampConfig.h)
+    label: z.string().min(1).max(12),
     oledLabel: z.string().regex(/^[\x20-\x7E]{1,10}$/),
     enabled: z.boolean(),
     switchIndex: SwitchIndexSchema,
@@ -40,7 +41,8 @@ const angle = z.number().int().min(0).max(180);
 export const LampConfigSchema = z
   .object({
     schemaVersion: z.literal(1),
-    name: z.string().min(1),
+    // max 20 chars: firmware LampConfig.name is 20 × 3 UTF-8 bytes + NUL (LampConfig.h)
+    name: z.string().min(1).max(20),
     items: z.array(ItemSlotSchema).min(1).max(3).superRefine((items, ctx) => {
       const seen = new Set<number>();
       for (const item of items) {
