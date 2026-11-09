@@ -63,10 +63,17 @@ describe('buildTimeline', () => {
     }
   });
 
-  it('a new alert preempts the running motion', () => {
-    const s = scenario('TWO_MISSING_REPEAT');
-    const t = buildTimeline(DEFAULT_CONFIG, s);
-    expect(t.keyframes).toHaveLength(s.endMs / 20 + 1);
-    expect(t.stateTransitions.length).toBeGreaterThan(1);
+  it('a new alert preempts the running motion (door warning over missing-item)', () => {
+    const t = buildTimeline(DEFAULT_CONFIG, scenario('DOOR_OPEN_WARNING'));
+    // missing-item pointing motion would still hold pan 90 / tilt 110 here
+    expect(at(t, 3980)).toMatchObject({ pan: 90, tilt: 110 });
+    expect(at(t, 4000)).toMatchObject({ pan: 90, tilt: 90, led: 100 });
+    expect(at(t, 4500).pan).toBe(125);
+    expect(at(t, 5000).pan).toBe(77);
+  });
+
+  it('PICKUP_DURING_ALERT: all-ready overlay replaces the missing motion', () => {
+    const t = buildTimeline(DEFAULT_CONFIG, scenario('PICKUP_DURING_ALERT'));
+    expect(at(t, 2500)).toMatchObject({ led: 60, oledText: 'All set!' });
   });
 });
