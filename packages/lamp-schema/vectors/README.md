@@ -22,6 +22,7 @@
 ## 엔진 규칙 (펌웨어가 그대로 이식할 것)
 
 1. **IDLE 진입 시 동작 절단 + 400 ms 복귀.** 어떤 상태에서든 IDLE로 들어가는 틱에 재생 중인 모션을 끊고, 그 틱의 키프레임(pan, tilt, led)에서 rest 자세(`calibration.pan.rest`, `calibration.tilt.rest`)와 `idle.ledBrightness`로 400 ms(`MOTION_CONSTANTS.returnMs`) ease-in-out 보간한다. 진입 틱이 f=0, 진입 + 400 ms 틱이 정확히 rest다. `oledText`는 IDLE 진입 틱부터 `null`이고, 이후 상태는 IDLE이다. ALL_READY/DOOR_WARNING은 동작이 끝난 틱에 IDLE로 가므로 이미 rest라 변화가 없다. 실제로 걸리는 경우는 MISSING 중 `presenceTimeoutMs` 만료(사람이 물건 없이 떠남)다. 구현: `buildReturnToRest()` (`packages/behavior-engine/src/motion.ts`).
+2. **진동은 완전한 사이클 단위로 자른다.** nodding/shaking은 `min(repeat, floor(durationMs / cycleMs))`회의 완전한 사이클만 재생하고 끝나면 gaze 자세로 홀드한다 (`cycleMs`: nodding `nodCycleMs / speed`, shaking `2 × shakeHalfCycleMs / speed`). 한 사이클도 들어가지 않으면(`durationMs < cycleMs`, 예: nodding medium 600 ms에 `durationMs` 500) 사이클 길이를 `durationMs`로 줄인 1회를 재생해 gaze로 끝낸다. 사이클 중간에서 잘려 튀는 일이 없다. pointing의 두드림은 기존대로 `durationMs`를 넘는 두드림만 뺀다. 구현: `wholeCycles()` (`packages/behavior-engine/src/motion.ts`). 기본 설정 벡터는 모두 완전한 사이클로 끝나므로 이 규칙으로 바뀌지 않았다.
 
 ## 시나리오 프리셋
 

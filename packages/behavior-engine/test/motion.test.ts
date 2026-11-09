@@ -164,15 +164,35 @@ describe('buildMotion', () => {
     expect(at(kf, 500 + total).led).toBe(c.idle.ledBrightness);
   });
 
-  it('repeat count exceeding durationMs is truncated at durationMs', () => {
+  const maxStep = (kf: ReturnType<typeof buildMotion>, axis: 'pan' | 'tilt') =>
+    Math.max(...kf.slice(1).map((k, i) => Math.abs(k[axis] - kf[i]![axis])));
+
+  it('repeat count exceeding durationMs is truncated to whole cycles (no mid-cycle step)', () => {
+    // nod per-tick speed at medium: depth·π/cycle·tick = 20·π/600·20 ≈ 2.1°
+    const nodTick = (C.nodDepthDeg * Math.PI * C.tickMs) / C.nodCycleMs;
+    for (const durationMs of [500, 1000, 1500]) {
+      const c = withSpec('allReady', { motion: 'nodding', repeat: 5, durationMs, intensity: 'medium' });
+      const kf = buildMotion(c, 'allReady', null, 0, null);
+      expect(maxStep(kf, 'tilt'), `durationMs ${durationMs}`).toBeLessThanOrEqual(2 * nodTick);
+      // oscillation is over before main ends: tilt back at gaze (90) for the last main tick
+      expect(at(kf, C.gazeMoveMs + durationMs - C.tickMs).tilt).toBe(90);
+      expect(kf[kf.length - 1]!.tMs).toBe(behaviorTotalMs(c.behaviors.allReady));
+    }
+  });
+
+  it('nodding shorter than one cycle plays one shortened cycle ending at gaze', () => {
     const c = withSpec('allReady', { motion: 'nodding', repeat: 5, durationMs: 500, intensity: 'medium' });
     const kf = buildMotion(c, 'allReady', null, 0, null);
-    // cycle would be 600ms*5=3000 but cut at 500: no oscillation after main ends
-    for (let t = 400 + 520; t < 400 + 500 + 400 - 20; t += 20) {
-      // return segment moves gaze(90)->rest(90): tilt stays 90
-      expect(at(kf, t).tilt).toBe(90);
-    }
-    expect(kf[kf.length - 1]!.tMs).toBe(behaviorTotalMs(c.behaviors.allReady));
+    // the dip is visible (one compressed 500 ms nod), peak depth 20° at 250 ms into main
+    expect(at(kf, C.gazeMoveMs + 260).tilt).toBeGreaterThanOrEqual(108);
+    expect(at(kf, C.gazeMoveMs + 500).tilt).toBe(90);
+  });
+
+  it('shaking truncated to whole cycles has no step larger than twice its own speed', () => {
+    const shakeTick = (C.shakeAmpDeg * 2 * Math.PI * C.tickMs) / (2 * C.shakeHalfCycleMs);
+    const c = withSpec('doorWarning', { motion: 'shaking', repeat: 5, durationMs: 600, intensity: 'medium' });
+    const kf = buildMotion(c, 'doorWarning', 'keys', 0, null);
+    expect(maxStep(kf, 'pan')).toBeLessThanOrEqual(2 * shakeTick);
   });
 
   it('none holds gaze', () => {

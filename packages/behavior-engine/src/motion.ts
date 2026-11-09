@@ -12,6 +12,23 @@ const ease = (t: number): number => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2
 const lerp = (a: number, b: number, f: number): number => a + (b - a) * f;
 const angle = (v: number): number => Math.min(180, Math.max(0, Math.round(v)));
 
+/**
+ * Whole-cycle truncation (design §11 decision): play min(repeat, floor(durationMs / cycleMs))
+ * complete cycles so the oscillation always ends at the gaze pose, never mid-cycle. If not even
+ * one cycle fits (durationMs < cycleMs), play ONE shortened cycle stretched to durationMs: the
+ * motion stays visible and still ends at gaze. Returns the cycle length actually used and the
+ * end of the oscillation (ms into main).
+ */
+function wholeCycles(
+  repeat: number,
+  durationMs: number,
+  cycleMs: number,
+): { cycle: number; end: number } {
+  const cycles = Math.min(repeat, Math.floor(durationMs / cycleMs));
+  if (cycles === 0) return { cycle: durationMs, end: durationMs };
+  return { cycle: cycleMs, end: cycles * cycleMs };
+}
+
 /** Pan/tilt offset (degrees, before clamping) at tMain ms into the main segment. */
 function oscillation(
   spec: BehaviorSpec,
@@ -23,14 +40,18 @@ function oscillation(
   const zero = { dPan: 0, dTilt: 0 };
   switch (spec.motion) {
     case 'nodding': {
-      const cycle = k.nodCycleMs / speed;
-      if (tMain >= Math.min(spec.repeat * cycle, spec.durationMs)) return zero;
+      const { cycle, end } = wholeCycles(spec.repeat, spec.durationMs, k.nodCycleMs / speed);
+      if (tMain >= end) return zero;
       const dip = (1 - Math.cos((2 * Math.PI * tMain) / cycle)) / 2;
       return { dPan: 0, dTilt: k.nodDepthDeg * amp * sign * dip };
     }
     case 'shaking': {
-      const cycle = (2 * k.shakeHalfCycleMs) / speed;
-      if (tMain >= Math.min(spec.repeat * cycle, spec.durationMs)) return zero;
+      const { cycle, end } = wholeCycles(
+        spec.repeat,
+        spec.durationMs,
+        (2 * k.shakeHalfCycleMs) / speed,
+      );
+      if (tMain >= end) return zero;
       return { dPan: k.shakeAmpDeg * amp * Math.sin((2 * Math.PI * tMain) / cycle), dTilt: 0 };
     }
     case 'pointing': {
