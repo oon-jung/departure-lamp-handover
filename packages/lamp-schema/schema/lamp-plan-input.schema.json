@@ -1,0 +1,207 @@
+{
+  "$ref": "#/definitions/LampPlanInput",
+  "definitions": {
+    "LampPlanInput": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "enum": [
+                  "wallet",
+                  "keys",
+                  "umbrella",
+                  "earbuds",
+                  "custom"
+                ]
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 12
+              },
+              "oledLabel": {
+                "type": "string",
+                "pattern": "^[\\x20-\\x7E]{1,10}$"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "switchIndex": {
+                "type": "number",
+                "enum": [
+                  0,
+                  1,
+                  2
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "label",
+              "oledLabel",
+              "enabled",
+              "switchIndex"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 3
+        },
+        "behaviors": {
+          "type": "object",
+          "properties": {
+            "missingItem": {
+              "type": "object",
+              "properties": {
+                "motion": {
+                  "type": "string",
+                  "enum": [
+                    "pointing",
+                    "nodding",
+                    "shaking",
+                    "none"
+                  ]
+                },
+                "intensity": {
+                  "type": "string",
+                  "enum": [
+                    "low",
+                    "medium",
+                    "high"
+                  ]
+                },
+                "repeat": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                "durationMs": {
+                  "type": "integer",
+                  "minimum": 500,
+                  "maximum": 10000,
+                  "multipleOf": 20
+                },
+                "led": {
+                  "type": "object",
+                  "properties": {
+                    "brightness": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "pattern": {
+                      "type": "string",
+                      "enum": [
+                        "steady",
+                        "pulse",
+                        "blink"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "brightness",
+                    "pattern"
+                  ],
+                  "additionalProperties": false
+                },
+                "showReasonOnOled": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "motion",
+                "intensity",
+                "repeat",
+                "durationMs",
+                "led",
+                "showReasonOnOled"
+              ],
+              "additionalProperties": false
+            },
+            "allReady": {
+              "$ref": "#/definitions/LampPlanInput/properties/behaviors/properties/missingItem"
+            },
+            "doorWarning": {
+              "$ref": "#/definitions/LampPlanInput/properties/behaviors/properties/missingItem"
+            }
+          },
+          "required": [
+            "missingItem",
+            "allReady",
+            "doorWarning"
+          ],
+          "additionalProperties": false
+        },
+        "timing": {
+          "type": "object",
+          "properties": {
+            "checkDelayMs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3000,
+              "multipleOf": 20
+            },
+            "repeatIntervalMs": {
+              "type": "integer",
+              "minimum": 1000,
+              "maximum": 120000,
+              "multipleOf": 20
+            },
+            "presenceTimeoutMs": {
+              "type": "integer",
+              "minimum": 1000,
+              "maximum": 300000,
+              "multipleOf": 20
+            },
+            "pirCooldownMs": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 60000,
+              "multipleOf": 20
+            }
+          },
+          "required": [
+            "checkDelayMs",
+            "repeatIntervalMs",
+            "presenceTimeoutMs",
+            "pirCooldownMs"
+          ],
+          "additionalProperties": false
+        },
+        "idle": {
+          "type": "object",
+          "properties": {
+            "ledBrightness": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "ledBrightness"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "name",
+        "items",
+        "behaviors",
+        "timing",
+        "idle"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}

@@ -204,7 +204,7 @@ export interface Scenario {
 - **nodding**: tilt gaze → gaze + 20°·sign(down−rest) → gaze, 1사이클 600 ms, `repeat`회. pan은 gaze 유지.
 - **shaking**: pan gaze−25° ↔ gaze+25°, 반사이클 250 ms, `repeat` 왕복. tilt는 gaze 유지.
 - **none**: 서보는 gaze 자세만, LED·OLED만 변함.
-- 본 동작이 `durationMs` 안에 끝나면 남은 시간은 gaze 자세로 홀드. 반복 수가 `durationMs`를 초과하면 잘린다.
+- 본 동작이 `durationMs` 안에 끝나면 남은 시간은 gaze 자세로 홀드. 반복 수가 `durationMs`를 초과하면 잘린다(끄덕·흔들기는 완전한 사이클 단위로, §11 결정 D2).
 - 동작 종료(return) : 400 ms 동안 rest 자세·`idle.ledBrightness`로 복귀. OLED는 **상태가 IDLE/ALL_READY로 바뀔 때만** 클리어하고, MISSING 유지 중 재알림 사이에는 누락 목록을 계속 표시한다.
 
 LED 패턴: `steady` 고정, `pulse` 1.2 s 주기 사인파(최소 20%), `blink` 300 ms on/off(high는 150 ms). LED 변화는 gaze 이동과 동시에(t=0) 시작한다 — "경고 시작" 측정 기준은 이 LED 변화 시점이다.
@@ -241,7 +241,7 @@ OLED 텍스트: 3B/4에서 `showReasonOnOled`이면 1행 "Missing:", 2행 이후
 ```
 
 - **ALL_READY**는 1회성: 동작 종료 후 IDLE. (사람이 아직 있어도 재알림 없음.)
-- **MISSING**은 지속 상태: 첫 알림 재생 → gaze 홀드 유지(OLED 표시 유지) → 마지막 알림 시작으로부터 `repeatIntervalMs` 후 재알림(gaze 대상 순환). 마지막 PIR HIGH 이후 `presenceTimeoutMs` 무신호면 IDLE 복귀. PIR 센서의 자체 홀드 시간은 최소로 설정하고, 리피트 트리거 모드(H)로 둔다.
+- **MISSING**은 지속 상태: 첫 알림 재생 → 동작 종료 후 rest 자세로 복귀(§3.3 return, OLED 누락 목록은 유지) → 마지막 알림 시작으로부터 `repeatIntervalMs` 후 재알림(gaze 대상 순환). 마지막 PIR HIGH 이후 `presenceTimeoutMs` 무신호면 IDLE 복귀(재생 중인 동작은 끊고 400 ms 안에 rest로, §11 결정 D1). PIR 센서의 자체 홀드 시간은 최소로 설정하고, 리피트 트리거 모드(H)로 둔다.
 - 알림 중 스위치가 **풀리면**(물건 집음) 즉시 재평가: remaining 0 → ALL_READY(짧은 nodding) → IDLE. remaining이 남으면 현재 알림은 이어가되 gaze 대상을 갱신한다.
 - 알림 중 스위치가 **눌리면**(물건을 다시 내려놓음) remaining에 추가만 하고 전이는 없다.
 - `reed open`은 CHECKING/ALL_READY/MISSING/IDLE 어디서든 remaining ≥ 1이면 DOOR_WARNING으로 선점(preempt). remaining 0이면 무시. IDLE에서 문이 열렸는데 remaining이 있으면(PIR을 못 봤어도) 경고한다 🟦.
@@ -472,12 +472,24 @@ firmware/lamp-esp32/
 
 | Layer | 위치 |
 |-------|------|
-| Presentation | `src/app/(wizard)/*`, `src/features/*/components` |
+| Presentation | `src/app/{chat,customize,simulate,apply}`, `src/features/*/components` |
 | Application | `src/features/*/hooks`, `src/store/` |
 | Domain | `packages/lamp-schema`, `packages/behavior-engine` (순수 TS, 브라우저 API 의존 없음) |
 | Infrastructure | `src/lib/transport/*`, `src/app/api/plan/route.ts`, `src/lib/anthropic.ts` |
 
 규칙: Domain 패키지는 React·DOM·Node API를 import하지 않는다 (펌웨어 규칙과 1:1 대응 유지 목적).
+
+### 11.1 결정 기록 (엔진·펌웨어 공통 규칙)
+
+| ID | 날짜 | 결정 | 근거·위치 |
+|----|------|------|-----------|
+| D1 | 2026-11-10 | **IDLE 진입 시 동작 절단.** 어떤 상태에서든 IDLE로 들어가는 틱에 재생 중인 모션을 끊고, 그 틱의 자세·LED에서 rest 자세와 `idle.ledBrightness`로 400 ms(ease-in-out) 복귀한다. `oledText`는 IDLE 진입 틱부터 비운다. 주로 MISSING 중 presence timeout(사람이 물건 없이 떠남)에서 일어난다. | §1.2 "항상 안전 상태로 복귀". 엔진 `buildReturnToRest()`, 시나리오 `PRESENCE_TIMEOUT_MID_MOTION`, `packages/lamp-schema/vectors/README.md` 규칙 1 |
+| D2 | 2026-11-10 | **진동은 완전한 사이클 단위로 자른다.** nodding/shaking은 `min(repeat, floor(durationMs / cycleMs))`회만 재생해 사이클 중간에서 튀지 않는다. 한 사이클도 안 들어가면 사이클 길이를 `durationMs`로 줄인 1회를 재생한다. | §3.3 "반복 수가 durationMs를 초과하면 잘린다"의 해석. 엔진 `wholeCycles()`, vectors README 규칙 2 |
+
+**미결 (팀 결정 필요)**
+
+- Q1. DOOR_WARNING 재생 중 남은 물건을 모두 집으면(remaining → 0) ALL_READY로 가는가, 경고를 끝까지 재생하고 IDLE로 가는가? 현재 엔진은 후자(§3.4 "1회는 끝까지 재생").
+- Q2. 부팅할 때 문이 이미 열려 있거나 물건이 받침판에 있으면 어떻게 하는가? 현재 엔진은 PIR·문 입력의 이전 값을 `false`로 시작하므로, 부팅 시 이미 열린 문은 첫 틱에 상승 에지로 처리되어 물건이 남아 있으면 바로 DOOR_WARNING이 된다(이미 HIGH인 PIR도 같은 방식으로 CHECKING). 펌웨어(Plan 4)에서 의도된 동작인지 결정해 엔진에 반영한다.
 
 ---
 
@@ -508,3 +520,4 @@ firmware/lamp-esp32/
 | Version | Date | Changes | Author |
 |---------|------|---------|--------|
 | 0.1 | 2026-11-09 | 초안 | Claude |
+| 0.2 | 2026-11-10 | §11 라우트를 실제 구조로, §3.4 MISSING 재알림 사이 rest 복귀로 정정, §11.1 결정 D1·D2와 미결 Q1·Q2 추가 | Claude |

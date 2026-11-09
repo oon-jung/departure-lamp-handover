@@ -1,0 +1,13 @@
+node_modules
+.next
+dist
+.pio
+.env*
+!.env.example
+*.log
+.DS_Store
+.superpowers/
+
+# bkit 플러그인 런타임 상태 (.pdca-status.json은 추적)
+docs/.pdca-snapshots/
+docs/.bkit-memory.json

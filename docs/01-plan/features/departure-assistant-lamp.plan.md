@@ -257,7 +257,7 @@
 | 트랙 | 담당자 | 책임 | 주요 디렉터리 |
 |------|--------|------|---------------|
 | A. 웹/AI | ______ | 채팅 UI, Claude API 라우트, 설정 UI, Web Serial 전송 | `apps/web`, `packages/lamp-schema` |
-| B. 시뮬레이션 | ______ | R3F 램프 모델, 동작 엔진, 시뮬 플레이어 | `apps/web/(sim)`, `packages/behavior-engine` |
+| B. 시뮬레이션 | ______ | R3F 램프 모델, 동작 엔진, 시뮬 플레이어 | `apps/web/src/features/simulate`, `packages/behavior-engine` |
 | C. 펌웨어/전자 | ______ | 회로, 상태 머신, 서보/LED/OLED, 시리얼 프로토콜 | `firmware/`, `hardware/` |
 | D. 기구/디자인/발표 | ______ | 램프 개조, 서보 마운트, 물건 받침, UI 비주얼, 발표 자료, 사용자 테스트 | `hardware/`, `docs/` |
 
