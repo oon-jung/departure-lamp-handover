@@ -1,0 +1,38 @@
+{
+  "version": "2.0",
+  "lastUpdated": "2026-11-09T06:51:51.000Z",
+  "activeFeatures": [
+    "departure-assistant-lamp"
+  ],
+  "primaryFeature": "departure-assistant-lamp",
+  "features": {
+    "departure-assistant-lamp": {
+      "phase": "design",
+      "startedAt": "2026-11-09T06:51:51.000Z",
+      "updatedAt": "2026-11-09T06:51:51.000Z",
+      "documents": {
+        "plan": "docs/01-plan/features/departure-assistant-lamp.plan.md",
+        "design": "docs/02-design/features/departure-assistant-lamp.design.md"
+      },
+      "matchRate": null,
+      "iterationCount": 0
+    }
+  },
+  "pipeline": {
+    "currentPhase": 1,
+    "level": "Dynamic",
+    "phaseHistory": []
+  },
+  "session": {
+    "startedAt": "2026-11-09T05:30:32.385Z",
+    "onboardingCompleted": false,
+    "lastActivity": "2026-11-09T06:51:51.000Z"
+  },
+  "history": [
+    {
+      "at": "2026-11-09T06:51:51.000Z",
+      "feature": "departure-assistant-lamp",
+      "event": "plan+design drafted (awaiting team approval)"
+    }
+  ]
+}
