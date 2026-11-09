@@ -89,6 +89,35 @@ void test_reject_missing_field() {
   TEST_ASSERT_NOT_NULL(strstr(err, "checkDelayMs"));
 }
 
+void test_presence_timeout_max_round_trips() {
+  std::string json = replaceOnce(readFixture(), "\"presenceTimeoutMs\": 20000", "\"presenceTimeoutMs\": 300000");
+  LampConfig a{}, b{};
+  const char* err = nullptr;
+  TEST_ASSERT_TRUE_MESSAGE(parseLampConfig(json.c_str(), a, &err), err ? err : "");
+  TEST_ASSERT_EQUAL_UINT32(300000, a.presenceTimeoutMs);
+  std::string out;
+  serializeLampConfigToString(a, out);
+  TEST_ASSERT_TRUE_MESSAGE(parseLampConfig(out.c_str(), b, &err), err ? err : "");
+  TEST_ASSERT_EQUAL_UINT32(300000, b.presenceTimeoutMs);
+  TEST_ASSERT_EQUAL_MEMORY(&a, &b, sizeof(LampConfig));
+}
+
+void test_reject_repeat_interval_999() {
+  std::string json = replaceOnce(readFixture(), "\"repeatIntervalMs\": 15000", "\"repeatIntervalMs\": 999");
+  LampConfig c{};
+  const char* err = nullptr;
+  TEST_ASSERT_FALSE(parseLampConfig(json.c_str(), c, &err));
+  TEST_ASSERT_NOT_NULL(strstr(err, "repeatIntervalMs"));
+}
+
+void test_reject_presence_timeout_300020() {
+  std::string json = replaceOnce(readFixture(), "\"presenceTimeoutMs\": 20000", "\"presenceTimeoutMs\": 300020");
+  LampConfig c{};
+  const char* err = nullptr;
+  TEST_ASSERT_FALSE(parseLampConfig(json.c_str(), c, &err));
+  TEST_ASSERT_NOT_NULL(strstr(err, "presenceTimeoutMs"));
+}
+
 void test_round_trip() {
   LampConfig a{};
   const char* err = nullptr;
@@ -123,6 +152,9 @@ int main() {
   RUN_TEST(test_reject_duplicate_switch_index);
   RUN_TEST(test_reject_bad_enum);
   RUN_TEST(test_reject_missing_field);
+  RUN_TEST(test_presence_timeout_max_round_trips);
+  RUN_TEST(test_reject_repeat_interval_999);
+  RUN_TEST(test_reject_presence_timeout_300020);
   RUN_TEST(test_round_trip);
   RUN_TEST(test_default_matches_fixture);
   return UNITY_END();

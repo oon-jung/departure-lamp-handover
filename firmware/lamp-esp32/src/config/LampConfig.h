@@ -31,9 +31,9 @@ struct LampConfig {
   ItemSlot items[3];
   BehaviorSpec missingItem, allReady, doorWarning;
   uint16_t checkDelayMs;
-  uint16_t repeatIntervalMs;
-  uint16_t presenceTimeoutMs;
-  uint16_t pirCooldownMs;
+  uint32_t repeatIntervalMs;
+  uint32_t presenceTimeoutMs;
+  uint32_t pirCooldownMs;
   uint8_t idleLedBrightness;
   uint8_t panRest, panUser, panSlots[3], tiltRest, tiltDown;
 };

@@ -95,6 +95,13 @@ bool getStr(Ctx& x, JsonVariantConst v, size_t minLen, size_t maxLen, bool ascii
     if (_n % 20 != 0) return x.fail(msg " (must be a multiple of 20)");  \
     dst = (uint16_t)_n;                                                  \
   } while (0)
+#define U32_STEP20(dst, v, lo, hi, msg)                                  \
+  do {                                                                   \
+    long _n;                                                             \
+    if (!getInt(x, v, lo, hi, _n, msg)) return false;                    \
+    if (_n % 20 != 0) return x.fail(msg " (must be a multiple of 20)");  \
+    dst = (uint32_t)_n;                                                  \
+  } while (0)
 
 bool parseBehavior(Ctx& x, JsonVariantConst b, BehaviorSpec& o, const char* what) {
   // `what` is only used to choose static messages below.
@@ -164,9 +171,12 @@ bool parseInto(Ctx& x, JsonVariantConst r, LampConfig& c) {
   JsonVariantConst t = r["timing"];
   if (!t.is<JsonObjectConst>()) return x.fail("timing missing");
   U16_STEP20(c.checkDelayMs, t["checkDelayMs"], 0, 3000, "timing.checkDelayMs out of range 0..3000");
-  U16_STEP20(c.repeatIntervalMs, t["repeatIntervalMs"], 0, 60000, "timing.repeatIntervalMs invalid");
-  U16_STEP20(c.presenceTimeoutMs, t["presenceTimeoutMs"], 0, 60000, "timing.presenceTimeoutMs invalid");
-  U16_STEP20(c.pirCooldownMs, t["pirCooldownMs"], 0, 60000, "timing.pirCooldownMs invalid");
+  U32_STEP20(c.repeatIntervalMs, t["repeatIntervalMs"], 1000, 120000,
+             "timing.repeatIntervalMs out of range 1000..120000");
+  U32_STEP20(c.presenceTimeoutMs, t["presenceTimeoutMs"], 1000, 300000,
+             "timing.presenceTimeoutMs out of range 1000..300000");
+  U32_STEP20(c.pirCooldownMs, t["pirCooldownMs"], 0, 60000,
+             "timing.pirCooldownMs out of range 0..60000");
 
   JsonVariantConst idle = r["idle"];
   if (!idle.is<JsonObjectConst>()) return x.fail("idle missing");
