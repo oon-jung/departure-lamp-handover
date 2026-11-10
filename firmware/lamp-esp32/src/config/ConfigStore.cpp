@@ -143,6 +143,17 @@ bool parseBehavior(Ctx& x, JsonVariantConst b, BehaviorSpec& o, const char* what
   return true;
 }
 
+// JS string length (UTF-16 units) of a UTF-8 string: schema max() counts these, not bytes.
+size_t utf16Units(const char* s, size_t n) {
+  size_t u = 0;
+  for (size_t i = 0; i < n; i++) {
+    unsigned char b = (unsigned char)s[i];
+    if ((b & 0xC0) == 0x80) continue;  // continuation byte
+    u += (b >= 0xF0) ? 2 : 1;          // 4-byte lead = surrogate pair
+  }
+  return u;
+}
+
 // Mirrors the schema's id enum (packages/lamp-schema/src/config.ts).
 bool isKnownItemId(const char* id) {
   static const char* const kItemIds[] = {"wallet", "keys", "umbrella", "earbuds", "custom"};
@@ -155,6 +166,7 @@ bool parseInto(Ctx& x, JsonVariantConst r, LampConfig& c) {
   if (!r.is<JsonObjectConst>()) return x.fail("config must be an object");
   U8(c.schemaVersion, r["schemaVersion"], 1, 1, "schemaVersion must be 1");
   if (!getStr(x, r["name"], 1, sizeof(c.name) - 1, false, c.name, "name invalid")) return false;
+  if (utf16Units(c.name, strlen(c.name)) > 20) return x.fail("name invalid");
 
   JsonArrayConst items = r["items"];
   if (items.isNull()) return x.fail("items missing");
@@ -169,6 +181,7 @@ bool parseInto(Ctx& x, JsonVariantConst r, LampConfig& c) {
     if (!getStr(x, it["id"], 1, 11, false, s.id, "items[].id invalid")) return false;
     if (!isKnownItemId(s.id)) return x.fail("items[].id invalid");
     if (!getStr(x, it["label"], 1, sizeof(s.label) - 1, false, s.label, "items[].label invalid")) return false;
+    if (utf16Units(s.label, strlen(s.label)) > 12) return x.fail("items[].label invalid");
     if (!getStr(x, it["oledLabel"], 1, 10, true, s.oledLabel,
                 "items[].oledLabel must be ASCII 1..10 chars"))
       return false;

@@ -218,9 +218,10 @@ void test_korean_name_20_chars_round_trips() {
   TEST_ASSERT_EQUAL_STRING(name.c_str(), b.name);
 }
 void test_reject_name_over_63_bytes() {
-  // Buffer is 64 bytes: 63 bytes is the firmware limit (schema-valid names are <= 60 bytes).
+  // 21 Korean chars = 63 bytes fit the 64-byte buffer but exceed the schema's 20-char max.
   std::string at63 = repeatUtf8(kGa, 21);
-  TEST_ASSERT_TRUE(parses(replaceOnce(readFixture(), kDefaultName, "\"name\": \"" + at63 + "\"")));
+  TEST_ASSERT_TRUE(parseFails(replaceOnce(readFixture(), kDefaultName, "\"name\": \"" + at63 + "\""), "name"));
+  // Over the buffer (64+ bytes) is still rejected.
   TEST_ASSERT_TRUE(parseFails(replaceOnce(readFixture(), kDefaultName, "\"name\": \"" + at63 + "x\""), "name"));
 }
 void test_korean_label_12_chars_round_trips() {
@@ -262,6 +263,35 @@ void test_reject_unknown_item_id() {
   TEST_ASSERT_EQUAL_STRING("keys", c.items[1].id);
 }
 
+void test_reject_name_21_ascii_chars() {
+  std::string json = replaceOnce(readFixture(), "\"name\": \"기본 설정\"", "\"name\": \"" + std::string(21, 'a') + "\"");
+  TEST_ASSERT_TRUE(json != readFixture());
+  LampConfig c = defaultLampConfig();
+  const char* err = nullptr;
+  TEST_ASSERT_FALSE(parseLampConfig(json.c_str(), c, &err));
+  TEST_ASSERT_NOT_NULL(err);
+  TEST_ASSERT_NOT_NULL(strstr(err, "name"));
+  TEST_ASSERT_EQUAL_STRING(defaultLampConfig().name, c.name);
+}
+void test_accept_name_20_ascii_chars() {
+  std::string nm(20, 'a');
+  std::string json = replaceOnce(readFixture(), "\"name\": \"기본 설정\"", "\"name\": \"" + nm + "\"");
+  TEST_ASSERT_TRUE(json != readFixture());
+  LampConfig c = defaultLampConfig();
+  const char* err = nullptr;
+  TEST_ASSERT_TRUE(parseLampConfig(json.c_str(), c, &err));
+  TEST_ASSERT_EQUAL_STRING(nm.c_str(), c.name);
+}
+void test_reject_label_13_ascii_chars() {
+  std::string json = replaceOnce(readFixture(), "\"label\": \"열쇠\"", "\"label\": \"" + std::string(13, 'b') + "\"");
+  TEST_ASSERT_TRUE(json != readFixture());
+  LampConfig c = defaultLampConfig();
+  const char* err = nullptr;
+  TEST_ASSERT_FALSE(parseLampConfig(json.c_str(), c, &err));
+  TEST_ASSERT_NOT_NULL(err);
+  TEST_ASSERT_NOT_NULL(strstr(err, "label"));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_parse_default_fixture);
@@ -282,6 +312,9 @@ int main() {
   RUN_TEST(test_reject_items_length_0_and_4);
   RUN_TEST(test_reject_empty_name);
   RUN_TEST(test_reject_unknown_item_id);
+  RUN_TEST(test_reject_name_21_ascii_chars);
+  RUN_TEST(test_accept_name_20_ascii_chars);
+  RUN_TEST(test_reject_label_13_ascii_chars);
   RUN_TEST(test_timing_boundaries);
   RUN_TEST(test_reject_non_ascii_oled_label);
   RUN_TEST(test_korean_name_20_chars_round_trips);
