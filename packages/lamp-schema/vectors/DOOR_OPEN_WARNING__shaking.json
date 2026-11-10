@@ -210,7 +210,7 @@
       {
         "tMs": 4000,
         "pan": 90,
-        "tilt": 90,
+        "tilt": 110,
         "led": 100,
         "oledText": "Missing:\nKeys"
       },

@@ -201,3 +201,22 @@ describe('buildMotion', () => {
     expect(at(kf, 800)).toMatchObject({ pan: 90, tilt: 110 });
   });
 });
+
+describe('buildMotion from (D3)', () => {
+  it('buildMotion from a non-rest pose starts there and reaches gaze at gazeMoveMs', () => {
+    const c = withSpec('doorWarning', { motion: 'none' });
+    const kf = buildMotion(c, 'doorWarning', 'keys', 1000, null, { pan: 50, tilt: 118 });
+    expect(at(kf, 1000)).toMatchObject({ pan: 50, tilt: 118 });
+    expect(at(kf, 1200)).toMatchObject({ pan: 70, tilt: 114 }); // ease(0.5) = 0.5
+    expect(at(kf, 1400)).toMatchObject({ pan: 90, tilt: 110 });
+    // LED follows the new spec from t=0 (design §3.3), not the previous frame
+    expect(at(kf, 1000).led).toBe(ledAt(c.behaviors.doorWarning, 0));
+  });
+
+  it('buildMotion default from is the rest pose', () => {
+    const c = clone();
+    expect(buildMotion(c, 'missingItem', 'keys', 0, null)).toEqual(
+      buildMotion(c, 'missingItem', 'keys', 0, null, restPose(c)),
+    );
+  });
+});

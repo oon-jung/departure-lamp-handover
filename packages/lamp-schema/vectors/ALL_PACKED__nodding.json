@@ -28,7 +28,7 @@
     ],
     "behaviors": {
       "missingItem": {
-        "motion": "nodding",
+        "motion": "pointing",
         "intensity": "medium",
         "repeat": 2,
         "durationMs": 5000,

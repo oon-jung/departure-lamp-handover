@@ -32,7 +32,8 @@ export type ScenarioId =
   | 'DOOR_OPEN_WARNING'
   | 'PICKUP_DURING_ALERT'
   | 'TWO_MISSING_REPEAT'
-  | 'PRESENCE_TIMEOUT_MID_MOTION';
+  | 'PRESENCE_TIMEOUT_MID_MOTION'
+  | 'PARTIAL_PICKUP_DURING_ALERT';
 
 export const SCENARIOS: Record<ScenarioId, Scenario> = {
   ITEM_MISSING_KEYS: {
@@ -90,5 +91,16 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
       { tMs: 1000, type: 'pir', value: false },
     ],
     endMs: 24000,
+  },
+  // wallet (1순위, gaze 대상) 집음 → keys로 gaze 갱신, D4. 재알림 타이머 리셋: 2500 + max(15000, 5800) = 17500 (리셋 없으면 15700)
+  PARTIAL_PICKUP_DURING_ALERT: {
+    id: 'PARTIAL_PICKUP_DURING_ALERT',
+    label: 'Top item picked up during alert',
+    initialRemaining: [true, true, false],
+    events: [
+      { tMs: 500, type: 'pir', value: true },
+      { tMs: 2500, type: 'switch', index: 0, remaining: false },
+    ],
+    endMs: 18000,
   },
 };

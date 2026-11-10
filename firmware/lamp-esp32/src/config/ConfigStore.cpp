@@ -62,6 +62,26 @@ bool getBool(Ctx& x, JsonVariantConst v, bool& out, const char* msg) {
   return true;
 }
 
+// Structural UTF-8 check: ASCII, or lead 110xxxxx/1110xxxx/11110xxx followed by the right
+// number of 10xxxxxx continuations. Rejects stray continuations, 0xC0/0xC1/0xF5-0xFF, truncation.
+bool validUtf8(const char* s, size_t n) {
+  size_t i = 0;
+  while (i < n) {
+    unsigned char b = (unsigned char)s[i];
+    size_t extra;
+    if (b < 0x80) extra = 0;
+    else if (b >= 0xC2 && b <= 0xDF) extra = 1;
+    else if ((b & 0xF0) == 0xE0) extra = 2;
+    else if (b >= 0xF0 && b <= 0xF4) extra = 3;
+    else return false;
+    // s is NUL-terminated (s[n] == 0), so a truncated sequence hits a non-continuation byte.
+    for (size_t k = 1; k <= extra; k++)
+      if (((unsigned char)s[i + k] & 0xC0) != 0x80) return false;
+    i += extra + 1;
+  }
+  return true;
+}
+
 bool getStr(Ctx& x, JsonVariantConst v, size_t minLen, size_t maxLen, bool asciiOnly, char* dst,
             const char* msg) {
   if (!v.is<const char*>()) return x.fail(msg);
@@ -74,6 +94,7 @@ bool getStr(Ctx& x, JsonVariantConst v, size_t minLen, size_t maxLen, bool ascii
   if (asciiOnly)
     for (size_t i = 0; i < n; i++)
       if ((unsigned char)s[i] < 0x20 || (unsigned char)s[i] > 0x7E) return x.fail(msg);
+  if (!asciiOnly && !validUtf8(s, n)) return x.fail(msg);
   memcpy(dst, s, n);
   dst[n] = 0;
   return true;
@@ -143,10 +164,30 @@ bool parseBehavior(Ctx& x, JsonVariantConst b, BehaviorSpec& o, const char* what
   return true;
 }
 
+// JS string length (UTF-16 units) of a UTF-8 string: schema max() counts these, not bytes.
+size_t utf16Units(const char* s, size_t n) {
+  size_t u = 0;
+  for (size_t i = 0; i < n; i++) {
+    unsigned char b = (unsigned char)s[i];
+    if ((b & 0xC0) == 0x80) continue;  // continuation byte
+    u += (b >= 0xF0) ? 2 : 1;          // 4-byte lead = surrogate pair
+  }
+  return u;
+}
+
+// Mirrors the schema's id enum (packages/lamp-schema/src/config.ts).
+bool isKnownItemId(const char* id) {
+  static const char* const kItemIds[] = {"wallet", "keys", "umbrella", "earbuds", "custom"};
+  for (const char* k : kItemIds)
+    if (strcmp(id, k) == 0) return true;
+  return false;
+}
+
 bool parseInto(Ctx& x, JsonVariantConst r, LampConfig& c) {
   if (!r.is<JsonObjectConst>()) return x.fail("config must be an object");
   U8(c.schemaVersion, r["schemaVersion"], 1, 1, "schemaVersion must be 1");
-  if (!getStr(x, r["name"], 0, sizeof(c.name) - 1, false, c.name, "name invalid")) return false;
+  if (!getStr(x, r["name"], 1, sizeof(c.name) - 1, false, c.name, "name invalid")) return false;
+  if (utf16Units(c.name, strlen(c.name)) > 20) return x.fail("name invalid");
 
   JsonArrayConst items = r["items"];
   if (items.isNull()) return x.fail("items missing");
@@ -159,7 +200,9 @@ bool parseInto(Ctx& x, JsonVariantConst r, LampConfig& c) {
     if (!it.is<JsonObjectConst>()) return x.fail("items[] must be objects");
     ItemSlot& s = c.items[i];
     if (!getStr(x, it["id"], 1, 11, false, s.id, "items[].id invalid")) return false;
+    if (!isKnownItemId(s.id)) return x.fail("items[].id invalid");
     if (!getStr(x, it["label"], 1, sizeof(s.label) - 1, false, s.label, "items[].label invalid")) return false;
+    if (utf16Units(s.label, strlen(s.label)) > 12) return x.fail("items[].label invalid");
     if (!getStr(x, it["oledLabel"], 1, 10, true, s.oledLabel,
                 "items[].oledLabel must be ASCII 1..10 chars"))
       return false;

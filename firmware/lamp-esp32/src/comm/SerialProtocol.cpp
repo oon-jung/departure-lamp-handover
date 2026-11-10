@@ -33,7 +33,7 @@ void handleLine(char* line, LampConfig& cfg) {
   if (line[0] != '{') return;  // ignore boot ROM noise / non-JSON lines
   JsonDocument doc;
   if (deserializeJson(doc, line)) {
-    replyError(nullptr, "invalid JSON");
+    replyError(nullptr, "parse");
     return;
   }
   const char* cmd = doc["cmd"] | "";
