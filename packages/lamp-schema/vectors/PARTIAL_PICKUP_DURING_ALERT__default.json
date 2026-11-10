@@ -1,0 +1,327 @@
+{
+  "id": "PARTIAL_PICKUP_DURING_ALERT__default",
+  "config": {
+    "schemaVersion": 1,
+    "name": "기본 설정",
+    "items": [
+      {
+        "id": "wallet",
+        "label": "지갑",
+        "oledLabel": "Wallet",
+        "enabled": true,
+        "switchIndex": 0
+      },
+      {
+        "id": "keys",
+        "label": "열쇠",
+        "oledLabel": "Keys",
+        "enabled": true,
+        "switchIndex": 1
+      },
+      {
+        "id": "umbrella",
+        "label": "우산",
+        "oledLabel": "Umbrella",
+        "enabled": true,
+        "switchIndex": 2
+      }
+    ],
+    "behaviors": {
+      "missingItem": {
+        "motion": "pointing",
+        "intensity": "medium",
+        "repeat": 2,
+        "durationMs": 5000,
+        "led": {
+          "brightness": 80,
+          "pattern": "pulse"
+        },
+        "showReasonOnOled": true
+      },
+      "allReady": {
+        "motion": "nodding",
+        "intensity": "medium",
+        "repeat": 2,
+        "durationMs": 2500,
+        "led": {
+          "brightness": 60,
+          "pattern": "steady"
+        },
+        "showReasonOnOled": true
+      },
+      "doorWarning": {
+        "motion": "shaking",
+        "intensity": "high",
+        "repeat": 3,
+        "durationMs": 4000,
+        "led": {
+          "brightness": 100,
+          "pattern": "blink"
+        },
+        "showReasonOnOled": true
+      }
+    },
+    "timing": {
+      "checkDelayMs": 200,
+      "repeatIntervalMs": 15000,
+      "presenceTimeoutMs": 20000,
+      "pirCooldownMs": 3000
+    },
+    "idle": {
+      "ledBrightness": 30
+    },
+    "calibration": {
+      "pan": {
+        "rest": 90,
+        "user": 90,
+        "slots": [
+          50,
+          90,
+          130
+        ]
+      },
+      "tilt": {
+        "rest": 90,
+        "down": 110
+      }
+    }
+  },
+  "scenario": {
+    "id": "PARTIAL_PICKUP_DURING_ALERT",
+    "label": "Top item picked up during alert",
+    "initialRemaining": [
+      true,
+      true,
+      false
+    ],
+    "events": [
+      {
+        "tMs": 500,
+        "type": "pir",
+        "value": true
+      },
+      {
+        "tMs": 2500,
+        "type": "switch",
+        "index": 0,
+        "remaining": false
+      }
+    ],
+    "endMs": 12000
+  },
+  "tolerance": {
+    "angleDeg": 2,
+    "timeMs": 40
+  },
+  "expected": {
+    "stateTransitions": [
+      {
+        "tMs": 500,
+        "state": "CHECKING",
+        "remaining": [
+          "wallet",
+          "keys"
+        ]
+      },
+      {
+        "tMs": 700,
+        "state": "MISSING",
+        "remaining": [
+          "wallet",
+          "keys"
+        ]
+      },
+      {
+        "tMs": 2500,
+        "state": "MISSING",
+        "remaining": [
+          "keys"
+        ]
+      }
+    ],
+    "keyframes": [
+      {
+        "tMs": 0,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": null
+      },
+      {
+        "tMs": 500,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": null
+      },
+      {
+        "tMs": 700,
+        "pan": 90,
+        "tilt": 90,
+        "led": 80,
+        "oledText": "Missing:\nWallet\nKeys"
+      },
+      {
+        "tMs": 1000,
+        "pan": 55,
+        "tilt": 108,
+        "led": 50,
+        "oledText": "Missing:\nWallet\nKeys"
+      },
+      {
+        "tMs": 1500,
+        "pan": 50,
+        "tilt": 110,
+        "led": 35,
+        "oledText": "Missing:\nWallet\nKeys"
+      },
+      {
+        "tMs": 2000,
+        "pan": 50,
+        "tilt": 110,
+        "led": 76,
+        "oledText": "Missing:\nWallet\nKeys"
+      },
+      {
+        "tMs": 2500,
+        "pan": 50,
+        "tilt": 110,
+        "led": 80,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 3000,
+        "pan": 90,
+        "tilt": 110,
+        "led": 24,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 3500,
+        "pan": 90,
+        "tilt": 110,
+        "led": 65,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 4000,
+        "pan": 90,
+        "tilt": 118,
+        "led": 50,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 4500,
+        "pan": 90,
+        "tilt": 110,
+        "led": 35,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 5000,
+        "pan": 90,
+        "tilt": 110,
+        "led": 76,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 5500,
+        "pan": 90,
+        "tilt": 110,
+        "led": 20,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 6000,
+        "pan": 90,
+        "tilt": 110,
+        "led": 76,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 6500,
+        "pan": 90,
+        "tilt": 110,
+        "led": 35,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 7000,
+        "pan": 90,
+        "tilt": 110,
+        "led": 50,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 7500,
+        "pan": 90,
+        "tilt": 110,
+        "led": 65,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 8000,
+        "pan": 90,
+        "tilt": 108,
+        "led": 21,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 8500,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 9000,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 9500,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 10000,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 10500,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 11000,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 11500,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 12000,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": "Missing:\nKeys"
+      }
+    ]
+  }
+}

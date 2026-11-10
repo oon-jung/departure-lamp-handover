@@ -1,8 +1,9 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { DEFAULT_CONFIG, MOTION_CONSTANTS, SCENARIOS } from '@lamp/schema';
+import { MOTION_CONSTANTS, SCENARIOS } from '@lamp/schema';
 import type { LampConfig, ScenarioId } from '@lamp/schema';
 import { buildTimeline } from '../src/timeline.js';
 import type { Vector } from '../src/timeline.js';
+import { VECTOR_IDS, vectorConfig, vectorScenarioId } from '../src/vectorConfig.js';
 
 const outDir = new URL('../../lamp-schema/vectors/', import.meta.url);
 mkdirSync(outDir, { recursive: true });
@@ -35,16 +36,7 @@ function makeVector(id: string, config: LampConfig, scenarioId: ScenarioId): Vec
 }
 
 const vectors: Vector[] = [];
-for (const sid of ['ITEM_MISSING_KEYS', 'ALL_PACKED', 'DOOR_OPEN_WARNING'] as const) {
-  for (const motion of ['pointing', 'nodding', 'shaking'] as const) {
-    const config = structuredClone(DEFAULT_CONFIG);
-    config.behaviors.missingItem.motion = motion;
-    vectors.push(makeVector(`${sid}__${motion}`, config, sid));
-  }
-}
-for (const sid of ['PICKUP_DURING_ALERT', 'TWO_MISSING_REPEAT', 'PRESENCE_TIMEOUT_MID_MOTION'] as const) {
-  vectors.push(makeVector(`${sid}__default`, structuredClone(DEFAULT_CONFIG), sid));
-}
+for (const id of VECTOR_IDS) vectors.push(makeVector(id, vectorConfig(id), vectorScenarioId(id)));
 for (const v of vectors) {
   writeFileSync(new URL(`${v.id}.json`, outDir), JSON.stringify(v, null, 2) + '\n');
 }

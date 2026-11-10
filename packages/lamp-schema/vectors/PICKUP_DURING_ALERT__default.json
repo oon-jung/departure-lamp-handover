@@ -186,7 +186,7 @@
       {
         "tMs": 2500,
         "pan": 90,
-        "tilt": 90,
+        "tilt": 110,
         "led": 60,
         "oledText": "All set!"
       },

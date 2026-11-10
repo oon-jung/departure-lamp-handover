@@ -4,7 +4,7 @@
 
 ## 형식 (`<id>.json`)
 
-- `id`: `<시나리오>__<missingItem 모션>` 또는 `<시나리오>__default`
+- `id`: `<시나리오>__<모션>`(ALL_PACKED는 `allReady.motion`, 그 외는 `missingItem.motion`) 또는 `<시나리오>__default`
 - `config`: 사용한 `LampConfig` 전체
 - `scenario`: 입력 이벤트(`pir`, `switch`, `door`)와 초기 상태, 종료 시각 `endMs`
 - `tolerance`: `{ angleDeg: 2, timeMs: 40 }`
@@ -23,14 +23,17 @@
 
 1. **IDLE 진입 시 동작 절단 + 400 ms 복귀.** 어떤 상태에서든 IDLE로 들어가는 틱에 재생 중인 모션을 끊고, 그 틱의 키프레임(pan, tilt, led)에서 rest 자세(`calibration.pan.rest`, `calibration.tilt.rest`)와 `idle.ledBrightness`로 400 ms(`MOTION_CONSTANTS.returnMs`) ease-in-out 보간한다. 진입 틱이 f=0, 진입 + 400 ms 틱이 정확히 rest다. `oledText`는 IDLE 진입 틱부터 `null`이고, 이후 상태는 IDLE이다. ALL_READY/DOOR_WARNING은 동작이 끝난 틱에 IDLE로 가므로 이미 rest라 변화가 없다. 실제로 걸리는 경우는 MISSING 중 `presenceTimeoutMs` 만료(사람이 물건 없이 떠남)다. 구현: `buildReturnToRest()` (`packages/behavior-engine/src/motion.ts`).
 2. **진동은 완전한 사이클 단위로 자른다.** nodding/shaking은 `min(repeat, floor(durationMs / cycleMs))`회의 완전한 사이클만 재생하고 끝나면 gaze 자세로 홀드한다 (`cycleMs`: nodding `nodCycleMs / speed`, shaking `2 × shakeHalfCycleMs / speed`). 한 사이클도 들어가지 않으면(`durationMs < cycleMs`, 예: nodding medium 600 ms에 `durationMs` 500) 사이클 길이를 `durationMs`로 줄인 1회를 재생해 gaze로 끝낸다. 사이클 중간에서 잘려 튀는 일이 없다. pointing의 두드림은 기존대로 `durationMs`를 넘는 두드림만 뺀다. 구현: `wholeCycles()` (`packages/behavior-engine/src/motion.ts`). 기본 설정 벡터는 모두 완전한 사이클로 끝나므로 이 규칙으로 바뀌지 않았다.
+3. **선점 시 자세 연속 (D3).** 새 알림이 재생 중 모션을 끊거나 rest에서 시작할 때, 400 ms gaze 이동은 직전 틱의 pan·tilt에서 시작한다(진입 틱 f=0 = 직전 자세). LED는 t=0부터 새 spec의 패턴을 따른다. 구현: `buildMotion(…, from)`.
+4. **부분 집음 시 gaze 갱신 (D4).** MISSING 중 집어 간 물건이 현재 gaze 대상이면 그 틱에 `evt:state`(MISSING, 새 remaining) 다음 새 missingItem 알림(남은 1순위, 규칙 3으로 이동, 재알림 타이머 리셋). gaze 대상이 아니면 `evt:state`만 내고 OLED 목록만 바뀐다. 구현: `LampStateMachine.tickMissing()`.
 
 ## 시나리오 프리셋
 
 | 시나리오 | 벡터 | 확인하는 것 |
 |----------|------|-------------|
 | `ITEM_MISSING_KEYS` | `__pointing` `__nodding` `__shaking` | 열쇠 누락 알림, missingItem 모션 3종 |
-| `ALL_PACKED` | `__pointing` `__nodding` `__shaking` | 모두 챙김 → ALL_READY → IDLE |
+| `ALL_PACKED` | `__pointing` `__nodding` `__shaking` | 모두 챙김 → ALL_READY → IDLE, allReady 모션 3종 |
 | `DOOR_OPEN_WARNING` | `__pointing` `__nodding` `__shaking` | 문 열림 선점(preempt) |
 | `PICKUP_DURING_ALERT` | `__default` | 알림 중 물건 집음 → ALL_READY |
 | `TWO_MISSING_REPEAT` | `__default` | 재알림 간격, gaze 순환 |
 | `PRESENCE_TIMEOUT_MID_MOTION` | `__default` | PIR 500→1000 ms, 두 번째 알림(15700) 재생 중 20980에 presence timeout → IDLE, 규칙 1 |
+| `PARTIAL_PICKUP_DURING_ALERT` | `__default` | wallet(gaze) 집음 @2500 → keys로 400 ms 이동, 규칙 3·4 |

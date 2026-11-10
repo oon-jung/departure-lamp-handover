@@ -6,3 +6,4 @@ export { ledAt } from './led.js';
 export { buildMotion, buildReturnToRest } from './motion.js';
 export { buildTimeline } from './timeline.js';
 export type { Timeline, Vector } from './timeline.js';
+export { VECTOR_IDS, vectorConfig, vectorScenarioId } from './vectorConfig.js';

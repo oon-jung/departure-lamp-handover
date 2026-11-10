@@ -39,7 +39,7 @@
         "showReasonOnOled": true
       },
       "allReady": {
-        "motion": "nodding",
+        "motion": "pointing",
         "intensity": "medium",
         "repeat": 2,
         "durationMs": 2500,
@@ -162,14 +162,14 @@
       {
         "tMs": 1500,
         "pan": 90,
-        "tilt": 105,
+        "tilt": 90,
         "led": 60,
         "oledText": "All set!"
       },
       {
         "tMs": 2000,
         "pan": 90,
-        "tilt": 110,
+        "tilt": 90,
         "led": 60,
         "oledText": "All set!"
       },

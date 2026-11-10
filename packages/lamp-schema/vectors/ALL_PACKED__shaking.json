@@ -28,7 +28,7 @@
     ],
     "behaviors": {
       "missingItem": {
-        "motion": "shaking",
+        "motion": "pointing",
         "intensity": "medium",
         "repeat": 2,
         "durationMs": 5000,
@@ -39,7 +39,7 @@
         "showReasonOnOled": true
       },
       "allReady": {
-        "motion": "nodding",
+        "motion": "shaking",
         "intensity": "medium",
         "repeat": 2,
         "durationMs": 2500,
@@ -161,15 +161,15 @@
       },
       {
         "tMs": 1500,
-        "pan": 90,
-        "tilt": 105,
+        "pan": 66,
+        "tilt": 90,
         "led": 60,
         "oledText": "All set!"
       },
       {
         "tMs": 2000,
-        "pan": 90,
-        "tilt": 110,
+        "pan": 66,
+        "tilt": 90,
         "led": 60,
         "oledText": "All set!"
       },
