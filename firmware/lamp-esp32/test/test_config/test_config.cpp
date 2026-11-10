@@ -217,7 +217,7 @@ void test_korean_name_20_chars_round_trips() {
   TEST_ASSERT_TRUE_MESSAGE(parseLampConfig(out.c_str(), b, &err), err ? err : "");
   TEST_ASSERT_EQUAL_STRING(name.c_str(), b.name);
 }
-void test_reject_name_over_63_bytes() {
+void test_reject_name_63_bytes_21_chars() {
   // 21 Korean chars = 63 bytes fit the 64-byte buffer but exceed the schema's 20-char max.
   std::string at63 = repeatUtf8(kGa, 21);
   TEST_ASSERT_TRUE(parseFails(replaceOnce(readFixture(), kDefaultName, "\"name\": \"" + at63 + "\""), "name"));
@@ -292,6 +292,52 @@ void test_reject_label_13_ascii_chars() {
   TEST_ASSERT_NOT_NULL(strstr(err, "label"));
 }
 
+void test_reject_invalid_utf8_name() {
+  // Raw 0x80 = stray continuation byte (ArduinoJson copies bytes verbatim).
+  std::string json = replaceOnce(readFixture(), "\"name\": \"기본 설정\"", "\"name\": \"a\x80" "b\"");
+  TEST_ASSERT_TRUE(json != readFixture());
+  LampConfig c = defaultLampConfig();
+  const char* err = nullptr;
+  TEST_ASSERT_FALSE(parseLampConfig(json.c_str(), c, &err));
+  TEST_ASSERT_NOT_NULL(err);
+  TEST_ASSERT_NOT_NULL(strstr(err, "name"));
+  TEST_ASSERT_EQUAL_STRING(defaultLampConfig().name, c.name);
+  // Truncated 3-byte sequence and invalid lead 0xC0 are rejected too.
+  TEST_ASSERT_TRUE(parseFails(replaceOnce(readFixture(), "\"name\": \"기본 설정\"", "\"name\": \"a\xEA\xB0\""), "name"));
+  TEST_ASSERT_TRUE(parseFails(replaceOnce(readFixture(), "\"name\": \"기본 설정\"", "\"name\": \"a\xC0\x80\""), "name"));
+}
+static const char* kEmoji = "\xF0\x9F\x98\x80";  // U+1F600, 4 bytes, 2 UTF-16 units
+void test_name_10_emoji_accepted_11_rejected() {
+  std::string ok = repeatUtf8(kEmoji, 10);
+  std::string json = replaceOnce(readFixture(), "\"name\": \"기본 설정\"", "\"name\": \"" + ok + "\"");
+  TEST_ASSERT_TRUE(json != readFixture());
+  LampConfig a{}, b{};
+  const char* err = nullptr;
+  TEST_ASSERT_TRUE_MESSAGE(parseLampConfig(json.c_str(), a, &err), err ? err : "");
+  TEST_ASSERT_EQUAL_STRING(ok.c_str(), a.name);
+  std::string out;
+  serializeLampConfigToString(a, out);
+  TEST_ASSERT_TRUE_MESSAGE(parseLampConfig(out.c_str(), b, &err), err ? err : "");
+  TEST_ASSERT_EQUAL_STRING(ok.c_str(), b.name);
+  std::string bad = replaceOnce(readFixture(), "\"name\": \"기본 설정\"", "\"name\": \"" + repeatUtf8(kEmoji, 11) + "\"");
+  TEST_ASSERT_TRUE(parseFails(bad, "name"));
+}
+void test_label_6_emoji_accepted_7_rejected() {
+  std::string ok = repeatUtf8(kEmoji, 6);
+  std::string json = replaceOnce(readFixture(), "\"label\": \"열쇠\"", "\"label\": \"" + ok + "\"");
+  TEST_ASSERT_TRUE(json != readFixture());
+  LampConfig a{}, b{};
+  const char* err = nullptr;
+  TEST_ASSERT_TRUE_MESSAGE(parseLampConfig(json.c_str(), a, &err), err ? err : "");
+  TEST_ASSERT_EQUAL_STRING(ok.c_str(), a.items[1].label);
+  std::string out;
+  serializeLampConfigToString(a, out);
+  TEST_ASSERT_TRUE_MESSAGE(parseLampConfig(out.c_str(), b, &err), err ? err : "");
+  TEST_ASSERT_EQUAL_STRING(ok.c_str(), b.items[1].label);
+  std::string bad = replaceOnce(readFixture(), "\"label\": \"열쇠\"", "\"label\": \"" + repeatUtf8(kEmoji, 7) + "\"");
+  TEST_ASSERT_TRUE(parseFails(bad, "label"));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_parse_default_fixture);
@@ -315,10 +361,13 @@ int main() {
   RUN_TEST(test_reject_name_21_ascii_chars);
   RUN_TEST(test_accept_name_20_ascii_chars);
   RUN_TEST(test_reject_label_13_ascii_chars);
+  RUN_TEST(test_reject_invalid_utf8_name);
+  RUN_TEST(test_name_10_emoji_accepted_11_rejected);
+  RUN_TEST(test_label_6_emoji_accepted_7_rejected);
   RUN_TEST(test_timing_boundaries);
   RUN_TEST(test_reject_non_ascii_oled_label);
   RUN_TEST(test_korean_name_20_chars_round_trips);
-  RUN_TEST(test_reject_name_over_63_bytes);
+  RUN_TEST(test_reject_name_63_bytes_21_chars);
   RUN_TEST(test_korean_label_12_chars_round_trips);
   RUN_TEST(test_reject_control_byte_oled_label);
   return UNITY_END();
