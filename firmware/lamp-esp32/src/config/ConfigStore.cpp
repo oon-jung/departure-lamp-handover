@@ -143,10 +143,18 @@ bool parseBehavior(Ctx& x, JsonVariantConst b, BehaviorSpec& o, const char* what
   return true;
 }
 
+// Mirrors the schema's id enum (packages/lamp-schema/src/config.ts).
+bool isKnownItemId(const char* id) {
+  static const char* const kItemIds[] = {"wallet", "keys", "umbrella", "earbuds", "custom"};
+  for (const char* k : kItemIds)
+    if (strcmp(id, k) == 0) return true;
+  return false;
+}
+
 bool parseInto(Ctx& x, JsonVariantConst r, LampConfig& c) {
   if (!r.is<JsonObjectConst>()) return x.fail("config must be an object");
   U8(c.schemaVersion, r["schemaVersion"], 1, 1, "schemaVersion must be 1");
-  if (!getStr(x, r["name"], 0, sizeof(c.name) - 1, false, c.name, "name invalid")) return false;
+  if (!getStr(x, r["name"], 1, sizeof(c.name) - 1, false, c.name, "name invalid")) return false;
 
   JsonArrayConst items = r["items"];
   if (items.isNull()) return x.fail("items missing");
@@ -159,6 +167,7 @@ bool parseInto(Ctx& x, JsonVariantConst r, LampConfig& c) {
     if (!it.is<JsonObjectConst>()) return x.fail("items[] must be objects");
     ItemSlot& s = c.items[i];
     if (!getStr(x, it["id"], 1, 11, false, s.id, "items[].id invalid")) return false;
+    if (!isKnownItemId(s.id)) return x.fail("items[].id invalid");
     if (!getStr(x, it["label"], 1, sizeof(s.label) - 1, false, s.label, "items[].label invalid")) return false;
     if (!getStr(x, it["oledLabel"], 1, 10, true, s.oledLabel,
                 "items[].oledLabel must be ASCII 1..10 chars"))

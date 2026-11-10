@@ -241,6 +241,27 @@ void test_reject_non_ascii_oled_label() {
   TEST_ASSERT_TRUE(parseFails(replaceOnce(readFixture(), "\"Keys\"", "\"K\xC3\xA9ys\""), "oledLabel"));
 }
 
+void test_reject_empty_name() {
+  std::string json = replaceOnce(readFixture(), "\"name\": \"기본 설정\"", "\"name\": \"\"");
+  TEST_ASSERT_TRUE(json != readFixture());
+  LampConfig c = defaultLampConfig();
+  const char* err = nullptr;
+  TEST_ASSERT_FALSE(parseLampConfig(json.c_str(), c, &err));
+  TEST_ASSERT_NOT_NULL(err);
+  TEST_ASSERT_NOT_NULL(strstr(err, "name"));
+  TEST_ASSERT_EQUAL_STRING(defaultLampConfig().name, c.name);  // untouched on failure
+}
+void test_reject_unknown_item_id() {
+  std::string json = replaceOnce(readFixture(), "\"id\": \"keys\"", "\"id\": \"phone\"");
+  TEST_ASSERT_TRUE(json != readFixture());
+  LampConfig c = defaultLampConfig();
+  const char* err = nullptr;
+  TEST_ASSERT_FALSE(parseLampConfig(json.c_str(), c, &err));
+  TEST_ASSERT_NOT_NULL(err);
+  TEST_ASSERT_NOT_NULL(strstr(err, "items[].id"));
+  TEST_ASSERT_EQUAL_STRING("keys", c.items[1].id);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_parse_default_fixture);
@@ -259,6 +280,8 @@ int main() {
   RUN_TEST(test_reject_nul_in_enum);
   RUN_TEST(test_reject_nul_in_id_label_name);
   RUN_TEST(test_reject_items_length_0_and_4);
+  RUN_TEST(test_reject_empty_name);
+  RUN_TEST(test_reject_unknown_item_id);
   RUN_TEST(test_timing_boundaries);
   RUN_TEST(test_reject_non_ascii_oled_label);
   RUN_TEST(test_korean_name_20_chars_round_trips);
