@@ -71,12 +71,15 @@ export function buildTimeline(config: LampConfig, scenario: Scenario): Timeline 
           for (let j = i; j < count; j++) motion[j] = kfs[j - i] ?? null;
         }
       } else {
+        const prev = motion[i];
+        const from = prev ? { pan: prev.pan, tilt: prev.tilt } : rest;
         const kfs = buildMotion(
           config,
           ev.situation,
           ev.gazeItem,
           t,
           oledTextFor(config, ev.situation, ev.remaining),
+          from,
         );
         for (let j = i; j < count; j++) motion[j] = kfs[j - i] ?? null;
       }

@@ -68,12 +68,17 @@ function oscillation(
   }
 }
 
+/**
+ * Alert motion keyframes (design §11.1 D3): frame 0 is the `from` pose (the previous tick's pose
+ * when preempting a running motion, rest otherwise); LED follows `ledAt(spec, 0)` from t=0 (§3.3).
+ */
 export function buildMotion(
   config: LampConfig,
   situation: Situation,
   gazeItem: ItemId | null,
   startMs: number,
   oledText: string | null,
+  from: Pose = restPose(config),
 ): Keyframe[] {
   const spec = config.behaviors[situation];
   const k = MOTION_CONSTANTS;
@@ -91,8 +96,8 @@ export function buildMotion(
     let led: number;
     if (t < k.gazeMoveMs) {
       const f = ease(t / k.gazeMoveMs);
-      pan = lerp(rest.pan, gaze.pan, f);
-      tilt = lerp(rest.tilt, gaze.tilt, f);
+      pan = lerp(from.pan, gaze.pan, f);
+      tilt = lerp(from.tilt, gaze.tilt, f);
       led = ledAt(spec, t);
     } else if (t < mainEnd) {
       const o = oscillation(spec, t - k.gazeMoveMs, sign);

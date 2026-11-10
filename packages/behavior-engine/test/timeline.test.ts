@@ -63,13 +63,37 @@ describe('buildTimeline', () => {
     }
   });
 
-  it('a new alert preempts the running motion (door warning over missing-item)', () => {
+  it('a new alert preempts the running motion from its current pose (D3)', () => {
     const t = buildTimeline(DEFAULT_CONFIG, scenario('DOOR_OPEN_WARNING'));
-    // missing-item pointing motion would still hold pan 90 / tilt 110 here
+    // missing-item pointing motion still holds pan 90 / tilt 110 on the tick before
     expect(at(t, 3980)).toMatchObject({ pan: 90, tilt: 110 });
-    expect(at(t, 4000)).toMatchObject({ pan: 90, tilt: 90, led: 100 });
+    // preempting tick: same pose, door-warning LED (blink high -> 100) already on
+    expect(at(t, 4000)).toMatchObject({ pan: 90, tilt: 110, led: 100 });
+    // door-warning gaze is pan 90 / tilt 110 too, so the 400 ms gaze move is a no-op: no tilt jump
+    expect(at(t, 4200)).toMatchObject({ pan: 90, tilt: 110 });
+    expect(at(t, 4400)).toMatchObject({ pan: 90, tilt: 110 });
     expect(at(t, 4500).pan).toBe(125);
     expect(at(t, 5000).pan).toBe(77);
+  });
+
+  // Per-tick step bounds (deg per 20 ms): shaking high 2*35*sin(pi*20/384.6) ~= 11.4 (+1 rounding);
+  // tilt: nodding high 28*pi*20/461 ~= 3.8, gaze move <= (118-90)/10 = 2.8 (+1 rounding).
+  const MAX_PAN_STEP_DEG = 13;
+  const MAX_TILT_STEP_DEG = 6;
+
+  it('no single tick jumps more than the motion primitives allow (D1, D3)', () => {
+    for (const s of Object.values(SCENARIOS)) {
+      for (const motion of ['pointing', 'nodding', 'shaking'] as const) {
+        const c = structuredClone(DEFAULT_CONFIG);
+        c.behaviors.missingItem.motion = motion;
+        const t = buildTimeline(c, s);
+        t.keyframes.slice(1).forEach((k, i) => {
+          const p = t.keyframes[i]!;
+          expect(Math.abs(k.pan - p.pan), `${s.id}/${motion} pan @${k.tMs}`).toBeLessThanOrEqual(MAX_PAN_STEP_DEG);
+          expect(Math.abs(k.tilt - p.tilt), `${s.id}/${motion} tilt @${k.tMs}`).toBeLessThanOrEqual(MAX_TILT_STEP_DEG);
+        });
+      }
+    }
   });
 
   it('PICKUP_DURING_ALERT: all-ready overlay replaces the missing motion', () => {
