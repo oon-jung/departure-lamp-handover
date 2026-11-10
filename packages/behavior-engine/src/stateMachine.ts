@@ -119,6 +119,13 @@ export class LampStateMachine {
     if (!sameList(rem, this.lastRemaining)) {
       this.lastRemaining = rem;
       events.push({ type: 'state', tMs: nowMs, state: 'MISSING', remaining: rem });
+      // design §3.4 / D4: the gazed item was picked up → re-alert toward the next item now
+      // (alert() resets lastAlertStartMs, so the repeat timer restarts too)
+      if (this.lastGazeItem !== null && !rem.includes(this.lastGazeItem)) {
+        this.lastGazeItem = rem[0] ?? null;
+        this.alert('missingItem', nowMs, rem, this.lastGazeItem, events);
+        return;
+      }
     }
     const spec = this.config.behaviors.missingItem;
     const next =

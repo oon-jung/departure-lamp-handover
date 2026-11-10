@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG, SCENARIOS } from '@lamp/schema';
 import type { Scenario, ScenarioId } from '@lamp/schema';
-import { buildTimeline } from '../src/index.js';
+import { buildMotion, buildTimeline } from '../src/index.js';
 
 const scenario = (id: string): Scenario => {
   return SCENARIOS[id as ScenarioId];
@@ -120,5 +120,32 @@ describe('buildTimeline', () => {
       expect(at(t, ms + 20).tilt).toBeLessThanOrEqual(at(t, ms).tilt);
       expect(at(t, ms).oledText).toBeNull();
     }
+  });
+
+  it('PARTIAL_PICKUP_DURING_ALERT: gaze moves wallet→keys over 400 ms, OLED list shrinks, no jump', () => {
+    const t = buildTimeline(DEFAULT_CONFIG, scenario('PARTIAL_PICKUP_DURING_ALERT'));
+    expect(trans(t)).toEqual([['CHECKING', 500], ['MISSING', 700], ['MISSING', 2500]]);
+    expect(at(t, 2480)).toMatchObject({ pan: 50, tilt: 110, oledText: 'Missing:\nWallet\nKeys' });
+    expect(at(t, 2500)).toMatchObject({ pan: 50, tilt: 110, oledText: 'Missing:\nKeys' });
+    expect(at(t, 2700).pan).toBe(70);
+    expect(at(t, 2900)).toMatchObject({ pan: 90, tilt: 110 });
+    expect(at(t, 7900)).toMatchObject({ pan: 90, tilt: 110 }); // pointing holds to 2900 + 5000
+    expect(at(t, 8300)).toMatchObject({ pan: 90, tilt: 90 }); // returned to rest, still MISSING
+    expect(at(t, 8300).oledText).toBe('Missing:\nKeys');
+  });
+
+  it('preempting mid-oscillation starts from the old motion frame on that tick (D3 convention)', () => {
+    const MAX_PAN_STEP_DEG = 13;
+    // missingItem shaking low x5: cycle 500/0.8 = 625 ms, 5 cycles end at 1100 + 3125 = 4225 > 4000
+    const c = structuredClone(DEFAULT_CONFIG);
+    c.behaviors.missingItem = { ...c.behaviors.missingItem, motion: 'shaking', intensity: 'low', repeat: 5 };
+    const t = buildTimeline(c, scenario('DOOR_OPEN_WARNING'));
+    const old = buildMotion(c, 'missingItem', 'keys', 700, null);
+    const oldAt = (ms: number) => old.find((k) => k.tMs === ms)!;
+    expect(oldAt(4000).pan).not.toBe(oldAt(3980).pan);
+    expect(at(t, 3980)).toMatchObject({ pan: oldAt(3980).pan, tilt: oldAt(3980).tilt });
+    expect(at(t, 4000)).toMatchObject({ pan: oldAt(4000).pan, tilt: oldAt(4000).tilt, led: 100 });
+    expect(Math.abs(at(t, 4020).pan - at(t, 4000).pan)).toBeLessThanOrEqual(MAX_PAN_STEP_DEG);
+    expect(at(t, 4400)).toMatchObject({ pan: 90, tilt: 110 });
   });
 });

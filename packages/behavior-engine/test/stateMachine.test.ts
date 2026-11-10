@@ -188,3 +188,50 @@ describe('LampStateMachine', () => {
     expect(gaze).toEqual(['wallet', 'keys', 'umbrella', 'keys', 'umbrella']);
   });
 });
+
+describe('partial pickup during MISSING (D4)', () => {
+  const kinds = (ev: MachineEvent[], tMs: number) =>
+    ev.filter((e) => e.tMs === tMs).map((e) => (e.type === 'state' ? e.state : e.situation));
+
+  it('PARTIAL_PICKUP_DURING_ALERT: picking up the gazed item re-alerts toward the next item at that tick (D4)', () => {
+    const ev = runScenario(SCENARIOS.PARTIAL_PICKUP_DURING_ALERT);
+    const a = alerts(ev, 'missingItem');
+    expect(a.map((x) => [x.gazeItem, x.tMs])).toEqual([['wallet', 700], ['keys', 2500]]);
+    expect(a[1]!.remaining).toEqual(['keys']);
+    const states = ev.filter(
+      (e): e is Extract<MachineEvent, { type: 'state' }> => e.type === 'state' && e.state === 'MISSING',
+    );
+    expect(states.map((e) => [e.tMs, e.remaining])).toEqual([[700, ['wallet', 'keys']], [2500, ['keys']]]);
+    // event order on the pickup tick: state first, then alert
+    expect(ev.filter((e) => e.tMs === 2500).map((e) => e.type)).toEqual(['state', 'alert']);
+  });
+
+  it('picking up a non-gazed item keeps the running alert (OLED only)', () => {
+    const ev = run(DEFAULT_CONFIG, [true, true, false], [
+      { tMs: 500, type: 'pir', value: true },
+      { tMs: 2500, type: 'switch', index: 1, remaining: false },
+    ], 16000);
+    const a = alerts(ev, 'missingItem');
+    expect(a.map((x) => [x.gazeItem, x.tMs])).toEqual([['wallet', 700], ['wallet', 15700]]);
+    expect(ev.find((e) => e.type === 'state' && e.tMs === 2500)).toMatchObject({ state: 'MISSING', remaining: ['wallet'] });
+  });
+
+  it('partial pickup after the motion ended re-alerts from rest and resets the timer', () => {
+    const ev = run(DEFAULT_CONFIG, [true, true, false], [
+      { tMs: 500, type: 'pir', value: true },
+      { tMs: 8000, type: 'switch', index: 0, remaining: false },
+    ], 24000);
+    const a = alerts(ev, 'missingItem');
+    expect(a.map((x) => [x.gazeItem, x.tMs])).toEqual([['wallet', 700], ['keys', 8000], ['keys', 23000]]);
+  });
+
+  it('door rise on the same tick as a partial pickup wins', () => {
+    const ev = run(DEFAULT_CONFIG, [true, true, false], [
+      { tMs: 500, type: 'pir', value: true },
+      { tMs: 2500, type: 'switch', index: 0, remaining: false },
+      { tMs: 2500, type: 'door', open: true },
+    ], 4000);
+    expect(kinds(ev, 2500)).toEqual(['DOOR_WARNING', 'doorWarning']);
+    expect(alerts(ev, 'doorWarning')[0]!.gazeItem).toBe('keys');
+  });
+});
