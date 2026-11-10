@@ -196,7 +196,9 @@ describe('partial pickup during MISSING (D4)', () => {
   it('PARTIAL_PICKUP_DURING_ALERT: picking up the gazed item re-alerts toward the next item at that tick (D4)', () => {
     const ev = runScenario(SCENARIOS.PARTIAL_PICKUP_DURING_ALERT);
     const a = alerts(ev, 'missingItem');
-    expect(a.map((x) => [x.gazeItem, x.tMs])).toEqual([['wallet', 700], ['keys', 2500]]);
+    expect(a.map((x) => [x.gazeItem, x.tMs])).toEqual([['wallet', 700], ['keys', 2500], ['keys', 17500]]);
+    // D4 resets the repeat timer: no alert at the old 15700
+    expect(a.some((x) => x.tMs === 15700)).toBe(false);
     expect(a[1]!.remaining).toEqual(['keys']);
     const states = ev.filter(
       (e): e is Extract<MachineEvent, { type: 'state' }> => e.type === 'state' && e.state === 'MISSING',

@@ -107,7 +107,7 @@
         "remaining": false
       }
     ],
-    "endMs": 12000
+    "endMs": 18000
   },
   "tolerance": {
     "angleDeg": 2,
@@ -320,6 +320,90 @@
         "pan": 90,
         "tilt": 90,
         "led": 30,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 12500,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 13000,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 13500,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 14000,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 14500,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 15000,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 15500,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 16000,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 16500,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 17000,
+        "pan": 90,
+        "tilt": 90,
+        "led": 30,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 17500,
+        "pan": 90,
+        "tilt": 90,
+        "led": 80,
+        "oledText": "Missing:\nKeys"
+      },
+      {
+        "tMs": 18000,
+        "pan": 90,
+        "tilt": 110,
+        "led": 24,
         "oledText": "Missing:\nKeys"
       }
     ]

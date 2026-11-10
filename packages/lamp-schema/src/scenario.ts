@@ -92,7 +92,7 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
     ],
     endMs: 24000,
   },
-  // wallet (1순위, gaze 대상) 집음 → keys로 gaze 갱신, D4
+  // wallet (1순위, gaze 대상) 집음 → keys로 gaze 갱신, D4. 재알림 타이머 리셋: 2500 + max(15000, 5800) = 17500 (리셋 없으면 15700)
   PARTIAL_PICKUP_DURING_ALERT: {
     id: 'PARTIAL_PICKUP_DURING_ALERT',
     label: 'Top item picked up during alert',
@@ -101,6 +101,6 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
       { tMs: 500, type: 'pir', value: true },
       { tMs: 2500, type: 'switch', index: 0, remaining: false },
     ],
-    endMs: 12000,
+    endMs: 18000,
   },
 };
