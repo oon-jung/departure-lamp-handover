@@ -26,6 +26,59 @@ export const SITUATION_LABELS: Record<Situation, string> = {
   doorWarning: '물건을 놓고 문을 열었을 때',
 };
 
+export const MOTION_ACTION_LABELS: Record<MotionType, string> = {
+  pointing: '해당 물건 가리키기',
+  nodding: '고개 끄덕이기',
+  shaking: '고개 흔들기',
+  none: '없음',
+};
+
+/** zod 경로(인덱스는 *) -> 한국어 필드명 */
+export const FIELD_LABELS: Record<string, string> = {
+  name: '설정 이름',
+  items: '준비할 물건',
+  'items.*.label': '물건 이름',
+  'items.*.oledLabel': 'OLED 이름',
+  'items.*.switchIndex': '받침판 번호',
+  'items.*.enabled': '알림 받기',
+  'behaviors.*.motion': '램프 동작',
+  'behaviors.*.intensity': '움직임 스타일',
+  'behaviors.*.repeat': '반복 횟수',
+  'behaviors.*.durationMs': '동작 길이',
+  'behaviors.*.led.brightness': '밝기',
+  'behaviors.*.led.pattern': '패턴',
+  'behaviors.*.showReasonOnOled': '화면에 이유 표시',
+  'timing.checkDelayMs': '확인 지연',
+  'timing.repeatIntervalMs': '재알림 간격',
+  'timing.presenceTimeoutMs': '자리 비움 판단 시간',
+  'timing.pirCooldownMs': '감지 대기 시간',
+  'idle.ledBrightness': '대기 밝기',
+  'calibration.pan.rest': '기본 자세(좌우)',
+  'calibration.pan.user': '사용자 방향',
+  'calibration.pan.slots.*': '받침판 방향',
+  'calibration.tilt.rest': '기본 자세(상하)',
+  'calibration.tilt.down': '물건을 볼 때 숙임',
+};
+
+export function describeIssue(issue: { path: (string | number)[]; message: string; code: string }): string {
+  if (issue.code === 'custom' && /duplicate switchIndex/.test(issue.message)) {
+    return '받침판 번호가 겹칩니다';
+  }
+  const situation = issue.path[0] === 'behaviors' ? (issue.path[1] as Situation) : undefined;
+  const who = situation && situation in SITUATION_LABELS ? `${SITUATION_LABELS[situation]} ` : '';
+  const norm = issue.path.map((p, i) =>
+    typeof p === 'number' || (issue.path[0] === 'behaviors' && i === 1) ? '*' : p,
+  );
+  const key = norm.join('.');
+  const itemNo =
+    issue.path[0] === 'items' && typeof issue.path[1] === 'number' ? `${issue.path[1] + 1}번째 ` : '';
+  const name = `${who}${itemNo}${FIELD_LABELS[key] ?? FIELD_LABELS[String(norm[0])] ?? '설정 값'}`;
+  if (key === 'items.*.oledLabel') return `${name}은 영문·숫자·기호 1~10자로 입력해 주세요`;
+  if (issue.code === 'not_multiple_of') return `${name}은 20ms 단위로 입력해 주세요`;
+  if (issue.code === 'too_small' || issue.code === 'too_big') return `${name}이 허용 범위를 벗어났습니다`;
+  return `${name} 값이 올바르지 않습니다`;
+}
+
 export const STATE_LABELS: Record<LampState, string> = {
   IDLE: '대기',
   CHECKING: '확인 중',

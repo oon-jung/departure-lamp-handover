@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLampStore } from '@/store/useLampStore';
 import { selectIsDirty } from '@/store/selectors';
@@ -21,7 +21,17 @@ export function AppShell({ title, aside, ownerSlot, children }: AppShellProps) {
   const discardDraft = useLampStore((s) => s.discardDraft);
   const [pending, setPending] = useState<string | null>(null);
 
-  const navigate = (href: string) => {
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [dirty]);
+
+  const navigate =(href: string) => {
     if (dirty) setPending(href);
     else router.push(href);
   };

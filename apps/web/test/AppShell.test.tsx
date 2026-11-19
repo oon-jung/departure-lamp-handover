@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { DEFAULT_CONFIG } from '@lamp/schema';
 
 const push = vi.fn();
@@ -51,6 +51,20 @@ describe('AppShell', () => {
     fireEvent.click(screen.getByText('변경 버리기'));
     expect(push).toHaveBeenCalledWith('/');
     expect(selectIsDirty(useLampStore.getState())).toBe(false);
+  });
+
+  it('registers beforeunload only while the draft is dirty', () => {
+    const blocked = (): boolean => {
+      const e = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    render(<AppShell title="나의 현관">x</AppShell>);
+    expect(blocked()).toBe(false);
+    act(() => useLampStore.getState().updateDraft((c) => ({ ...c, name: '수정' })));
+    expect(blocked()).toBe(true);
+    act(() => useLampStore.getState().discardDraft());
+    expect(blocked()).toBe(false);
   });
 
   it('navigates directly when clean', () => {
