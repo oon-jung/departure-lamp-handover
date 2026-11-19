@@ -40,6 +40,12 @@ pnpm tsx tools/hash-password.ts '<비밀번호>'
 
 출력된 해시를 `apps/web/.env.local`의 `OWNER_PASSWORD_HASH`에 넣고, `AUTH_COOKIE_SECRET`에는 별도로 생성한 32자 이상의 무작위 문자열을 넣는다. Next.js의 `.env.local`에서 `$`가 포함된 bcrypt 해시를 보존하도록 각 `$`를 `\$`로 이스케이프한다. 두 인증 값이 모두 유효하게 설정되기 전에는 로그인이 503 `auth_not_configured`를 반환한다. 환경변수 변경 후 개발 서버를 재시작한다. LLM 키는 서버 전용이며 `ANTHROPIC_API_KEY`와 `OPENAI_API_KEY`는 현재 읽지 않는다(Q3 결정 후 사용).
 
+아래는 형식 예시다. `...` 부분까지 그대로 사용하지 말고 CLI가 출력한 실제 해시의 각 `$` 앞에 백슬래시 하나를 붙인다.
+
+```dotenv
+OWNER_PASSWORD_HASH=\$2b\$10\$...
+```
+
 ## USB 없이 적용 흐름 확인
 
 `.env.local`에 `NEXT_PUBLIC_DEFAULT_TRANSPORT=mock`을 설정하고 개발 서버를 재시작한다. 소유자로 로그인하고 설정을 저장한 뒤 `/apply`에서 MockTransport로 5단계 흐름을 확인한다. 실제 장치 적용은 `serial`로 바꾸고 USB 램프를 연결한다. Web Serial은 Chrome/Edge 데스크톱에서 지원하며 HTTPS 또는 localhost에서 사용한다. 모바일에서는 Mock으로 확인하고 실제 USB 연결은 지원 브라우저의 데스크톱에서 진행한다.
