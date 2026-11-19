@@ -1,15 +1,18 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
+const push = vi.fn();
+let nextParam: string | null = null;
 vi.mock('next/navigation', () => ({
   usePathname: () => '/login',
-  useRouter: () => ({ push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push }),
+  useSearchParams: () => new URLSearchParams(nextParam === null ? '' : { next: nextParam }),
 }));
 
 import { OwnerGate } from '@/features/auth/components/OwnerGate';
 import { OwnerBadge } from '@/features/auth/components/OwnerBadge';
-import { resetOwnerSession } from '@/features/auth/hooks/useOwnerSession';
+import { LoginForm } from '@/features/auth/components/LoginForm';
+import { navigation, resetOwnerSession } from '@/features/auth/hooks/useOwnerSession';
 
 const mockSession = (owner: boolean) => {
   resetOwnerSession();
@@ -44,4 +47,55 @@ describe('OwnerGate', () => {
     const link = await screen.findByRole('link', { name: '소유자 로그인' });
     expect(link.getAttribute('href')).toBe('/login');
   });
+
+  it('OwnerBadge logout posts and leaves the page with a full navigation', async () => {
+    resetOwnerSession();
+    const fetchMock = vi.fn(async (url: string) =>
+      url === '/api/auth/logout' ? new Response(null, { status: 204 }) : Response.json({ owner: true }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const assign = vi.spyOn(navigation, 'assign').mockImplementation(() => {});
+    render(<OwnerBadge />);
+    fireEvent.click(await screen.findByRole('button', { name: '로그아웃' }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/'));
+    expect(fetchMock).toHaveBeenCalledWith('/api/auth/logout', { method: 'POST' });
+    assign.mockRestore();
+  });
+});
+
+describe('LoginForm navigation', () => {
+  beforeEach(() => {
+    push.mockClear();
+    resetOwnerSession();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url === '/api/auth/login' ? new Response(null, { status: 204 }) : Response.json({ owner: true }),
+      ),
+    );
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  const submit = async (next: string | null) => {
+    nextParam = next;
+    render(<LoginForm />);
+    fireEvent.change(screen.getByLabelText('비밀번호'), { target: { value: 'pw' } });
+    fireEvent.click(screen.getByRole('button', { name: '로그인' }));
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    return push.mock.calls[0][0];
+  };
+
+  it('follows a same-origin next', async () => {
+    expect(await submit('/customize/items')).toBe('/customize/items');
+  });
+
+  it.each(['/%0A/evil.example', '/%09/evil.example', '/\\\\evil.example', '//evil.example', 'https://evil.example'].map((v) => decodeURIComponent(v)))(
+    'falls back to /apply for %j',
+    async (bad) => {
+      expect(await submit(bad)).toBe('/apply');
+    },
+  );
 });

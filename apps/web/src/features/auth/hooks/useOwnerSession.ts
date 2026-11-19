@@ -26,12 +26,19 @@ export function refreshOwnerSession(): Promise<void> {
   return inflight;
 }
 
+/** Full navigation so protected content unmounts; replaceable in tests. */
+export const navigation = {
+  assign: (path: string) => window.location.assign(path),
+};
+
 export async function logoutOwner(): Promise<void> {
+  let ok = false;
   try {
-    await fetch('/api/auth/logout', { method: 'POST' });
+    ok = (await fetch('/api/auth/logout', { method: 'POST' })).ok;
   } finally {
     await refreshOwnerSession();
   }
+  if (ok) navigation.assign('/');
 }
 
 /** Test helper: forget cached state. */

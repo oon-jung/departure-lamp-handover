@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { safeNext } from '@/lib/auth/safeNext';
 import { Button } from '@/components/ui/Button';
 import { useOwnerSession } from '../hooks/useOwnerSession';
 
@@ -10,10 +11,6 @@ const MESSAGES: Record<number, string> = {
   429: '시도가 너무 많아요. 잠시 후 다시 시도해 주세요.',
   503: '소유자 비밀번호가 아직 설정되지 않았어요.',
 };
-
-function safeNext(next: string | null): string {
-  return next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\') ? next : '/apply';
-}
 
 export function LoginForm() {
   const router = useRouter();
@@ -35,7 +32,7 @@ export function LoginForm() {
       });
       if (res.status === 204) {
         await refresh();
-        router.push(safeNext(params.get('next')));
+        router.push(safeNext(params.get('next'), window.location.origin));
         return;
       }
       setError(MESSAGES[res.status] ?? '로그인하지 못했어요. 잠시 후 다시 시도해 주세요.');
