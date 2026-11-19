@@ -138,4 +138,53 @@ describe('useChat', () => {
     expect(useLampStore.getState().messages).toEqual([]);
     expect(useLampStore.getState().proposal).toBeNull();
   });
+
+  it('drops a reply that resolves after clear()', async () => {
+    let resolve!: (r: Response) => void;
+    fetchMock.mockReturnValue(new Promise<Response>((r) => (resolve = r)));
+    const { result } = renderHook(() => useChat());
+    act(() => {
+      void result.current.send('하나');
+    });
+    await waitFor(() => expect(result.current.pending).toBe(true));
+    act(() => result.current.clear());
+    expect(result.current.pending).toBe(false);
+    await act(async () => {
+      resolve(jsonResponse(200, { assistantMessage: '늦은 답', config: proposed, configChanged: true }));
+    });
+    expect(useLampStore.getState().messages).toEqual([]);
+    expect(useLampStore.getState().proposal).toBeNull();
+  });
+
+  it('shares the in-flight request across hook instances and ignores the older reply after clear', async () => {
+    const resolvers: ((r: Response) => void)[] = [];
+    fetchMock.mockImplementation(() => new Promise<Response>((r) => resolvers.push(r)));
+    const first = renderHook(() => useChat());
+    const second = renderHook(() => useChat());
+    act(() => {
+      void first.result.current.send('첫째');
+    });
+    await waitFor(() => expect(second.result.current.pending).toBe(true));
+    await act(async () => {
+      await second.result.current.send('둘째');
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // clear, then a newer request from the second instance; the older reply resolves last
+    act(() => second.result.current.clear());
+    act(() => {
+      void second.result.current.send('셋째');
+    });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    const newer: LampConfig = { ...DEFAULT_CONFIG, name: '새 추천' };
+    await act(async () => {
+      resolvers[1](jsonResponse(200, { assistantMessage: '새 답', config: newer, configChanged: true }));
+    });
+    await act(async () => {
+      resolvers[0](jsonResponse(200, { assistantMessage: '옛 답', config: proposed, configChanged: true }));
+    });
+    expect(useLampStore.getState().proposal).toEqual(newer);
+    expect(useLampStore.getState().messages.map((m) => m.content)).toEqual(['셋째', '새 답']);
+    first.unmount();
+    second.unmount();
+  });
 });
