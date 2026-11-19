@@ -20,6 +20,10 @@ describe('safeNext', () => {
       '/\t/evil.example',
       '/\r/evil.example',
       '/ x',
+      '/a/..//evil.example',
+      '/%2e//evil.example',
+      '/%2F%2Fevil.example',
+      '/..//evil.example',
     ]) {
       expect(safeNext(bad, O)).toBe('/apply');
     }

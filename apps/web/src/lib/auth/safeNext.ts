@@ -7,7 +7,11 @@ export function safeNext(raw: string | null, origin: string): string {
   try {
     const url = new URL(raw, origin);
     if (url.origin !== origin) return FALLBACK;
-    return url.pathname + url.search + url.hash;
+    const out = url.pathname + url.search + url.hash;
+    if (!/^\/[^/\\]/.test(out)) return FALLBACK;
+    if (/%2f|%5c/i.test(out)) return FALLBACK;
+    if (new URL(out, origin).origin !== origin) return FALLBACK;
+    return out;
   } catch {
     return FALLBACK;
   }
