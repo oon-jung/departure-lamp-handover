@@ -187,4 +187,30 @@ describe('useChat', () => {
     first.unmount();
     second.unmount();
   });
+
+  it('keeps one request across a remount: late hook sees pending, original reply applied once', async () => {
+    let resolve!: (r: Response) => void;
+    fetchMock.mockReturnValue(new Promise<Response>((r) => (resolve = r)));
+    const a = renderHook(() => useChat());
+    act(() => {
+      void a.result.current.send('A');
+    });
+    await waitFor(() => expect(a.result.current.pending).toBe(true));
+    const b = renderHook(() => useChat());
+    expect(b.result.current.pending).toBe(true);
+    await act(async () => {
+      await b.result.current.send('B');
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    a.unmount();
+    await act(async () => {
+      resolve(jsonResponse(200, { assistantMessage: 'A 답', config: proposed, configChanged: true }));
+    });
+    const s = useLampStore.getState();
+    expect(s.messages.filter((m) => m.role === 'assistant')).toHaveLength(1);
+    expect(s.messages.map((m) => m.content)).toEqual(['A', 'A 답']);
+    expect(s.proposal).toEqual(proposed);
+    await waitFor(() => expect(b.result.current.pending).toBe(false));
+    b.unmount();
+  });
 });
