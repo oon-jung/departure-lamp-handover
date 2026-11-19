@@ -215,4 +215,37 @@ describe('WebSerialTransport', () => {
     expect(fake.port.close).toHaveBeenCalled();
     await expect(t.send({ cmd: 'ping' })).rejects.toMatchObject({ code: 'disconnected' });
   });
+
+  it('finishes cleanup and can reconnect even while a write is stalled', async () => {
+    const fake = makeFake();
+    let stall = false;
+    const port = fake.port as unknown as { writable: WritableStream<Uint8Array> };
+    port.writable = new WritableStream<Uint8Array>({
+      write(chunk) {
+        if (stall) return new Promise<void>(() => undefined);
+        fake.written.push(dec.decode(chunk));
+      },
+    });
+    const { t } = await connected(fake);
+    stall = true;
+    const p = t.send({ cmd: 'getConfig' });
+    const rejected = expect(p).rejects.toMatchObject({ code: 'disconnected' });
+    await flush();
+    fake.close();
+    await flush();
+    await flush();
+    await rejected;
+    expect(fake.port.readable.locked).toBe(false);
+    expect(fake.port.writable.locked).toBe(false);
+    expect(fake.port.close).toHaveBeenCalledTimes(1);
+
+    const fake2 = makeFake();
+    (fake.serial.requestPort as ReturnType<typeof vi.fn>).mockResolvedValue(fake2.port);
+    const c = t.connect();
+    await flush();
+    fake2.push('{"evt":"boot","fw":"3","configLoaded":true}\n');
+    await flush();
+    fake2.push('{"ok":true,"cmd":"ping","fw":"3","schemaVersion":1}\n');
+    expect(await c).toEqual({ fw: '3', schemaVersion: 1, configLoaded: true });
+  });
 });

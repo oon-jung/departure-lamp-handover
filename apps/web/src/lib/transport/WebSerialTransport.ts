@@ -113,7 +113,7 @@ export class WebSerialTransport implements DeviceTransport {
     await this.releaseResources(awaitLoop);
   }
 
-  private async releaseResources(awaitLoop: boolean): Promise<void> {
+  private async releaseResources(awaitLoop: boolean, graceful = false): Promise<void> {
     const { reader, writer, port } = this;
     this.reader = null;
     this.writer = null;
@@ -129,21 +129,27 @@ export class WebSerialTransport implements DeviceTransport {
     } catch {
       /* ignore */
     }
-    try {
-      await writer?.close();
-    } catch {
-      /* ignore */
+    if (writer) {
+      if (graceful) {
+        // bounded so a stalled write cannot hang a deliberate disconnect
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        await Promise.race([
+          writer.close().catch(() => undefined),
+          new Promise<void>((r) => {
+            timer = setTimeout(r, 500);
+          }),
+        ]);
+        clearTimeout(timer);
+      }
+      // never await anything that depends on a possibly stalled write
+      writer.abort(new Error('transport closed')).catch(() => undefined);
+      try {
+        writer.releaseLock();
+      } catch {
+        /* ignore */
+      }
     }
-    try {
-      writer?.releaseLock();
-    } catch {
-      /* ignore */
-    }
-    try {
-      await port?.close();
-    } catch {
-      /* ignore */
-    }
+    port?.close().catch(() => undefined);
   }
 
   private handleLine(line: string): void {
@@ -229,7 +235,7 @@ export class WebSerialTransport implements DeviceTransport {
   async disconnect(): Promise<void> {
     this.deliberate = true;
     this.markDisconnected();
-    await this.releaseResources(true);
+    await this.releaseResources(true, true);
   }
 
   onEvent(cb: (e: DeviceEvent) => void): () => void {
