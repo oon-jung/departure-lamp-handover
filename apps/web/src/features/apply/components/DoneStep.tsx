@@ -13,8 +13,17 @@ const REASONS: Record<string, string> = {
   protocol: '램프와 통신 중 오류가 났어요',
 };
 
-export function DoneStep({ onRetry, onNext }: { onRetry(): void; onNext(): void }) {
-  const { lastResult, verify } = useDevice();
+export function DoneStep({
+  onRetry,
+  onReconnect,
+  onNext,
+}: {
+  onRetry(): void;
+  onReconnect(): void;
+  onNext(): void;
+}) {
+  const { lastResult, verify, disconnect } = useDevice();
+  const [reconnecting, setReconnecting] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [match, setMatch] = useState<boolean | null>(null);
 
@@ -25,6 +34,16 @@ export function DoneStep({ onRetry, onNext }: { onRetry(): void; onNext(): void 
       setMatch(deviceConfig !== null && deepEqual(deviceConfig, useLampStore.getState().config));
     } finally {
       setVerifying(false);
+    }
+  };
+
+  const reconnect = async () => {
+    setReconnecting(true);
+    try {
+      await disconnect(); // drop the broken transport so the next connect creates a new one
+    } finally {
+      setReconnecting(false);
+      onReconnect();
     }
   };
 
@@ -54,7 +73,12 @@ export function DoneStep({ onRetry, onNext }: { onRetry(): void; onNext(): void 
       status={status}
       footer={
         failed ? (
-          <Button onClick={onRetry}>다시 시도</Button>
+          <>
+            <Button variant="secondary" loading={reconnecting} onClick={reconnect}>
+              다시 연결
+            </Button>
+            <Button onClick={onRetry}>다시 시도</Button>
+          </>
         ) : (
           <Button onClick={onNext}>센서·동작 점검으로</Button>
         )

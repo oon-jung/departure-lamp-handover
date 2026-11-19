@@ -8,7 +8,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
-import { MockTransport } from '@/lib/transport';
+import { DeviceError, MockTransport } from '@/lib/transport';
 import { useDeviceStore } from '@/store/useDeviceStore';
 import { useLampStore } from '@/store/useLampStore';
 import { ApplySteps } from '@/features/apply/components/ApplySteps';
@@ -137,6 +137,40 @@ describe('ApplySteps stale completions and read-only summary', () => {
     expect(screen.queryAllByRole('link', { name: /수정/ })).toHaveLength(0);
     expect(screen.queryByRole('link', { name: '미리보기로' })).toBeNull();
     expect(screen.queryByRole('link', { name: '램프에 적용' })).toBeNull();
+  });
+});
+
+describe('ApplySteps reconnect and initial step', () => {
+  it('failure shows 다시 연결 and the next connect creates a new transport', async () => {
+    const orig = MockTransport.prototype.send;
+    vi.spyOn(MockTransport.prototype, 'send').mockImplementation(async function (this: MockTransport, c) {
+      if (c.cmd === 'setConfig') throw new DeviceError('timeout');
+      return orig.call(this, c);
+    });
+    render(<ApplySteps />);
+    fireEvent.click(screen.getByRole('button', { name: '연결 시작' }));
+    await screen.findByText('2. 기기 인식');
+    const first = dev().transport;
+    fireEvent.click(screen.getByRole('button', { name: '설정 전송으로' }));
+    fireEvent.click(screen.getByRole('button', { name: '램프에 전송' }));
+    await screen.findByText('4. 전송 완료');
+    fireEvent.click(screen.getByRole('button', { name: '다시 연결' }));
+    await screen.findByText('1. 램프 연결');
+    fireEvent.click(screen.getByRole('button', { name: '연결 시작' }));
+    await screen.findByText('2. 기기 인식');
+    expect(dev().transport).not.toBe(first);
+    vi.restoreAllMocks();
+  });
+
+  it('starts at step 2 when the device is already connected', async () => {
+    const t = new MockTransport();
+    dev().setTransport(t);
+    const info = await t.connect();
+    dev().setInfo(info);
+    dev().setStatus('connected');
+    render(<ApplySteps />);
+    expect(screen.getByText('2. 기기 인식')).toBeTruthy();
+    expect(screen.queryByText('연결이 끊겼어요. 케이블을 확인하고 다시 연결해 주세요')).toBeNull();
   });
 });
 

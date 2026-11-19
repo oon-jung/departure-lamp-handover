@@ -15,7 +15,7 @@ const LOST = '연결이 끊겼어요. 케이블을 확인하고 다시 연결해
 
 export function ApplySteps() {
   const { status, disconnect } = useDevice();
-  const [step, setStep] = useState<Step>(1);
+  const [step, setStep] = useState<Step>(() => (status === 'connected' ? 2 : 1));
   const [prevStatus, setPrevStatus] = useState(status);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -47,7 +47,7 @@ export function ApplySteps() {
         {step === 1 && <ConnectStep notice={notice} onConnected={() => go(2)} />}
         {step === 2 && <RecognizeStep onNext={() => go(3)} onDisconnect={leave} />}
         {step === 3 && <SendStep onBackToDevice={() => go(1)} onCancel={() => go(2)} onSent={() => go(4)} />}
-        {step === 4 && <DoneStep onRetry={() => go(3)} onNext={() => go(5)} />}
+        {step === 4 && <DoneStep onRetry={() => go(3)} onReconnect={() => go(1)} onNext={() => go(5)} />}
         {step === 5 && <SensorCheckStep onBack={() => go(4)} />}
         <DeviceStatus />
       </div>
