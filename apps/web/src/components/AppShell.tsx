@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLampStore } from '@/store/useLampStore';
 import { selectIsDirty } from '@/store/selectors';
+import { OwnerBadge } from '@/features/auth/components/OwnerBadge';
 import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
@@ -40,7 +41,7 @@ export function AppShell({ title, aside, ownerSlot, children }: AppShellProps) {
     <div className="flex min-h-screen">
       <Sidebar onNavigate={navigate} />
       <div className="flex min-w-0 flex-1 flex-col pb-16 lg:pb-0">
-        <TopBar title={title} ownerSlot={ownerSlot} />
+        <TopBar title={title} ownerSlot={ownerSlot ?? <OwnerBadge />} />
         <div className="flex flex-1 gap-6 p-6">
           <main className="min-w-0 flex-1">{children}</main>
           {aside}

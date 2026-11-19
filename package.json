@@ -2,7 +2,9 @@
   "name": "departure-lamp",
   "private": true,
   "packageManager": "pnpm@10.34.9",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "test": "pnpm -r --if-present test",
     "build": "pnpm -r --if-present build",
@@ -13,6 +15,7 @@
     "@eslint/js": "^9.0.0",
     "eslint": "^9.0.0",
     "prettier": "^3.0.0",
+    "tsx": "^4.23.15",
     "typescript": "^5.6.0",
     "typescript-eslint": "^8.0.0",
     "vitest": "^2.0.0"
