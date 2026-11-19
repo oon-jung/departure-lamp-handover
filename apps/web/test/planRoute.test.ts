@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CONFIG } from '@lamp/schema';
 import { POST } from '@/app/api/plan/route';
 import { PlanResponseSchema } from '@/lib/planRequest';
@@ -14,6 +14,8 @@ const call = (body: unknown) =>
   );
 
 describe('POST /api/plan', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it('returns 400 for empty messages', async () => {
     const res = await call({ messages: [], currentConfig: null });
     expect(res.status).toBe(400);
@@ -34,5 +36,35 @@ describe('POST /api/plan', () => {
     const body = PlanResponseSchema.parse(await res.json());
     expect(body.configChanged).toBe(true);
     expect(body.config?.calibration).toEqual(currentConfig.calibration);
+  });
+
+  it('rejects oversized content and too many messages', async () => {
+    const long = await call({ messages: [{ role: 'user', content: 'a'.repeat(2001) }], currentConfig: null });
+    expect(long.status).toBe(400);
+    const many = await call({
+      messages: Array.from({ length: 21 }, () => ({ role: 'user', content: 'a' })),
+      currentConfig: null,
+    });
+    expect(many.status).toBe(400);
+  });
+
+  it('reduces 400 issues to paths in production', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const res = await call({ messages: [], currentConfig: null });
+    const body = await res.json();
+    expect(res.status).toBe(400);
+    expect(body.issues[0]).toEqual({ path: ['messages'] });
+  });
+
+  it('returns 502 with a fallback config when the provider is not configured', async () => {
+    vi.stubEnv('LLM_PROVIDER', 'claude');
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await call({ messages: [{ role: 'user', content: '안녕' }], currentConfig: null });
+    expect(res.status).toBe(502);
+    const body = await res.json();
+    expect(body.error).toBe('provider_failed');
+    expect(body.config.items).toHaveLength(3);
+    expect(typeof body.assistantMessage).toBe('string');
+    spy.mockRestore();
   });
 });
