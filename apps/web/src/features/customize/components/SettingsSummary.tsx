@@ -32,9 +32,10 @@ function Block({ title, links, children }: { title: string; links: { href: strin
   );
 }
 
-export function SettingsSummary() {
+export function SettingsSummary({ readOnly = false }: { readOnly?: boolean } = {}) {
   const config = useLampStore((s) => s.config);
   const { behaviors, timing, calibration } = config;
+  const editLinks = (links: { href: string; label: string }[]) => (readOnly ? [] : links);
 
   return (
     <div className="flex flex-col gap-4">
@@ -42,7 +43,7 @@ export function SettingsSummary() {
         <h1 className="text-2xl font-bold">전체 설정 확인</h1>
         <p className="mt-1 text-muted">저장된 설정을 한눈에 확인해요.</p>
       </div>
-      <Block title="준비할 물건" links={[{ href: '/customize/items', label: '수정' }]}>
+      <Block title="준비할 물건" links={editLinks([{ href: '/customize/items', label: '수정' }])}>
         <ol className="flex flex-col gap-1 text-sm">
           {config.items.map((it, i) => (
             <li key={it.id}>
@@ -51,7 +52,7 @@ export function SettingsSummary() {
           ))}
         </ol>
       </Block>
-      <Block title="알림 동작" links={[{ href: '/customize/detail?tab=alert', label: '수정' }]}>
+      <Block title="알림 동작" links={editLinks([{ href: '/customize/detail?tab=alert', label: '수정' }])}>
         <ul className="flex flex-col gap-1 text-sm">
           {SITUATIONS.map((s) => (
             <li key={s}>
@@ -60,7 +61,7 @@ export function SettingsSummary() {
           ))}
         </ul>
       </Block>
-      <Block title="조명" links={[{ href: '/customize/detail?tab=light', label: '수정' }]}>
+      <Block title="조명" links={editLinks([{ href: '/customize/detail?tab=light', label: '수정' }])}>
         <ul className="flex flex-col gap-1 text-sm">
           <li>{`대기 밝기: ${config.idle.ledBrightness}%`}</li>
           {SITUATIONS.map((s) => (
@@ -72,10 +73,10 @@ export function SettingsSummary() {
       </Block>
       <Block
         title="속도와 방향"
-        links={[
+        links={editLinks([
           { href: '/customize/detail?tab=speed', label: '속도 수정' },
           { href: '/customize/detail?tab=direction', label: '방향 수정' },
-        ]}
+        ])}
       >
         <ul className="flex flex-col gap-1 text-sm">
           {SITUATIONS.map((s) => (
@@ -88,6 +89,7 @@ export function SettingsSummary() {
           <li>{`사용자 방향 ${calibration.pan.user}° · 기본 자세 ${calibration.pan.rest}° / ${calibration.tilt.rest}° · 숙임 ${calibration.tilt.down}°`}</li>
         </ul>
       </Block>
+      {readOnly ? null : (
       <div className="flex justify-end gap-2">
         <Link href="/simulate" className={LINK_SECONDARY}>
           미리보기로
@@ -96,6 +98,7 @@ export function SettingsSummary() {
           램프에 적용
         </Link>
       </div>
+      )}
     </div>
   );
 }

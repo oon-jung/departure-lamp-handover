@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { SettingsSummary } from '@/features/customize/components/SettingsSummary';
+import { useDeviceStore } from '@/store/useDeviceStore';
 import { useLampStore } from '@/store/useLampStore';
 import { selectConfigIssues, selectIsDirty } from '@/store/selectors';
 import { useDevice } from '../hooks/useDevice';
@@ -17,7 +18,7 @@ export function SendStep({
   onCancel(): void;
   onSent(): void;
 }) {
-  const { apply } = useDevice();
+  const { apply, session } = useDevice();
   const config = useLampStore((s) => s.config);
   const dirty = useLampStore(selectIsDirty);
   const hasIssues = selectConfigIssues(config).length > 0;
@@ -27,8 +28,10 @@ export function SendStep({
   const send = async () => {
     setSending(true);
     try {
+      const started = session();
       await apply();
-      onSent();
+      // A disconnect (or reconnect) while sending ends this session; do not advance a stale flow.
+      if (session() === started && useDeviceStore.getState().status === 'connected') onSent();
     } catch {
       // invalid_config: the button is disabled in that case, nothing to show here
     } finally {
@@ -41,7 +44,7 @@ export function SendStep({
       title="3. 설정 전송"
       subtitle="저장한 설정을 연결된 램프에 전송합니다."
       action={
-        <Button variant="secondary" onClick={onBackToDevice}>
+        <Button variant="secondary" disabled={sending} onClick={onBackToDevice}>
           기기 관리로
         </Button>
       }
@@ -71,7 +74,7 @@ export function SendStep({
           전체 설정 보기
         </Button>
       </div>
-      {showAll ? <SettingsSummary /> : null}
+      {showAll ? <SettingsSummary readOnly /> : null}
     </StepFrame>
   );
 }

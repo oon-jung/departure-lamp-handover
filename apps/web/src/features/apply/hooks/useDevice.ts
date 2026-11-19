@@ -17,6 +17,10 @@ import { selectConfigIssues } from '@/store/selectors';
 // Only one subscription lives at a time (module level; the transport is shared via the store).
 let unsubscribe: (() => void) | null = null;
 
+// Incremented on every connect/disconnect/unplug so stale async completions can detect a new session.
+let sessionCounter = 0;
+const currentSession = () => sessionCounter;
+
 // Wall-clock arrival time of each event (the store keeps events as received, without timestamps).
 const eventTimes = new WeakMap<object, number>();
 export const eventTime = (e: object): number | undefined => eventTimes.get(e);
@@ -62,7 +66,14 @@ export function useDevice(factory: () => DeviceTransport = createTransport) {
 
   const connect = useCallback(async () => {
     const d = useDeviceStore.getState();
+    const old = d.transport;
+    if (old && d.status === 'connected' && d.info) return; // reuse the live transport
+    sessionCounter++;
     clearSubscription();
+    if (old) {
+      d.setTransport(null);
+      await old.disconnect().catch(() => {});
+    }
     d.setStatus('connecting');
     const transport = factory();
     try {
@@ -76,6 +87,7 @@ export function useDevice(factory: () => DeviceTransport = createTransport) {
         } else if (e.evt === 'state' && s.sensors) {
           s.setSensors({ ...s.sensors, state: e.state });
         } else if (e.evt === 'log' && e.level === 'warn' && e.msg === 'disconnected') {
+          sessionCounter++;
           clearSubscription();
           s.setStatus('disconnected');
           s.setTransport(null);
@@ -98,6 +110,7 @@ export function useDevice(factory: () => DeviceTransport = createTransport) {
   const disconnect = useCallback(async () => {
     const s = useDeviceStore.getState();
     const t = s.transport;
+    sessionCounter++;
     clearSubscription();
     s.setTransport(null);
     s.setSensors(null);
@@ -183,6 +196,7 @@ export function useDevice(factory: () => DeviceTransport = createTransport) {
     sensors,
     appliedConfig,
     supported,
+    session: currentSession,
     connect,
     disconnect,
     apply,

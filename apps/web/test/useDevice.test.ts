@@ -199,4 +199,35 @@ describe('useDevice', () => {
     });
     expect(dev().status).toBe('unsupported');
   });
+
+  it('reuses the live transport when connecting again while connected', async () => {
+    const t = new MockTransport();
+    const factory = vi.fn(() => t);
+    const hook = renderHook(() => useDevice(factory));
+    await act(async () => {
+      await hook.result.current.connect();
+      await hook.result.current.connect();
+    });
+    expect(factory).toHaveBeenCalledTimes(1);
+    expect(dev().status).toBe('connected');
+  });
+
+  it('closes the previous transport before reconnecting after a drop', async () => {
+    const first = new MockTransport();
+    const second = new MockTransport();
+    const queue = [first, second];
+    const disconnectSpy = vi.spyOn(first, 'disconnect');
+    const hook = renderHook(() => useDevice(() => queue.shift()!));
+    await act(async () => {
+      await hook.result.current.connect();
+    });
+    // status dropped but the store still holds the old transport
+    act(() => dev().setStatus('disconnected'));
+    await act(async () => {
+      await hook.result.current.connect();
+    });
+    expect(disconnectSpy).toHaveBeenCalledTimes(1);
+    expect(dev().transport).toBe(second);
+    expect(dev().status).toBe('connected');
+  });
 });

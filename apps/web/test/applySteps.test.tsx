@@ -94,6 +94,52 @@ describe('ApplySteps', () => {
   });
 });
 
+describe('ApplySteps stale completions and read-only summary', () => {
+  it('stays on step 1 when unplugged during a pending setConfig, and blocks navigation while sending', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const orig = MockTransport.prototype.send;
+    vi.spyOn(MockTransport.prototype, 'send').mockImplementation(async function (this: MockTransport, c) {
+      if (c.cmd === 'setConfig') {
+        await gate;
+        return { ok: false, cmd: 'setConfig', error: 'disconnected' };
+      }
+      return orig.call(this, c);
+    });
+    render(<ApplySteps />);
+    fireEvent.click(screen.getByRole('button', { name: '연결 시작' }));
+    await screen.findByText('2. 기기 인식');
+    fireEvent.click(screen.getByRole('button', { name: '설정 전송으로' }));
+    fireEvent.click(screen.getByRole('button', { name: '램프에 전송' }));
+    await screen.findByRole('button', { name: '전송 중' });
+    expect(screen.getByRole('button', { name: '기기 관리로' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('button', { name: '취소' }).hasAttribute('disabled')).toBe(true);
+    act(() => {
+      (dev().transport as unknown as { emit(e: unknown): void }).emit({ evt: 'log', level: 'warn', msg: 'disconnected' });
+    });
+    await screen.findByText('1. 램프 연결');
+    await act(async () => {
+      release();
+      await gate;
+    });
+    expect(screen.getByText('1. 램프 연결')).toBeTruthy();
+    expect(screen.queryByText('4. 전송 완료')).toBeNull();
+    vi.restoreAllMocks();
+  });
+
+  it('shows the saved values in the confirmation without edit links or apply buttons', async () => {
+    render(<ApplySteps />);
+    fireEvent.click(screen.getByRole('button', { name: '연결 시작' }));
+    await screen.findByText('2. 기기 인식');
+    fireEvent.click(screen.getByRole('button', { name: '설정 전송으로' }));
+    fireEvent.click(screen.getByRole('button', { name: '전체 설정 보기' }));
+    expect(screen.getByText('준비할 물건')).toBeTruthy();
+    expect(screen.queryAllByRole('link', { name: /수정/ })).toHaveLength(0);
+    expect(screen.queryByRole('link', { name: '미리보기로' })).toBeNull();
+    expect(screen.queryByRole('link', { name: '램프에 적용' })).toBeNull();
+  });
+});
+
 describe('SensorCheckStep', () => {
   it('renders null values as "연결 후 확인" and sends a test command', async () => {
     const t = new MockTransport();
