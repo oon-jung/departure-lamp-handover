@@ -1,18 +1,18 @@
 'use client';
 
-import { PageShell } from '@/components/PageShell';
+import { AppShell } from '@/components/AppShell';
 import { useLampStore } from '@/store/useLampStore';
 
 export default function Page() {
-  const config = useLampStore((s) => s.config);
+  const draft = useLampStore((s) => s.draft);
   return (
-    <PageShell route="customize" title="직접 다듬기">
-      <p className="mb-3 font-semibold">{config.name}</p>
+    <AppShell title="나의 현관">
+      <p className="mb-3 font-semibold">{draft.name}</p>
       <ul className="list-disc pl-5">
-        {config.items.map((item) => (
+        {draft.items.map((item) => (
           <li key={item.id}>{item.label}</li>
         ))}
       </ul>
-    </PageShell>
+    </AppShell>
   );
 }

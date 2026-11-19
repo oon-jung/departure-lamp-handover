@@ -12,7 +12,9 @@
   "dependencies": {
     "@lamp/behavior-engine": "workspace:*",
     "@lamp/schema": "workspace:*",
+    "bcryptjs": "^3.0.3",
     "next": "16.4.5",
+    "pretendard": "^1.3.9",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "zod": "^3.25.76",
@@ -20,9 +22,12 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/w3c-web-serial": "^1.0.9",
     "eslint": "^9",
     "eslint-config-next": "16.4.5",
     "jsdom": "^31.0.0",
