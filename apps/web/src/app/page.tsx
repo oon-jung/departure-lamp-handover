@@ -21,7 +21,7 @@ export default function Home() {
           <p className="max-w-md rounded-card bg-soft p-4 text-sm">
             오늘은 어떤 걸 챙겨드릴까요? 자주 잊는 물건을 말해 주세요.
           </p>
-          <Link href="/chat" className="text-sm font-semibold text-accent underline">
+          <Link href="/chat" className="inline-flex min-h-[44px] items-center self-start px-1 text-sm font-semibold text-accent underline">
             대화창 열기
           </Link>
         </Card>

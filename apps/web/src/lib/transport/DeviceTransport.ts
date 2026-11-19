@@ -76,6 +76,10 @@ export class DeviceError extends Error {
   }
 }
 
+export function isWebSerialSupported(): boolean {
+  return typeof navigator !== 'undefined' && 'serial' in navigator;
+}
+
 export interface DeviceTransport {
   readonly kind: 'serial' | 'mock';
   connect(): Promise<DeviceInfo>;
