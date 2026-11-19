@@ -203,6 +203,10 @@ describe('useChat', () => {
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     a.unmount();
+    let proposalApplications = 0;
+    const unsubscribe = useLampStore.subscribe((state, prev) => {
+      if (state.proposal !== null && state.proposal !== prev.proposal) proposalApplications += 1;
+    });
     await act(async () => {
       resolve(jsonResponse(200, { assistantMessage: 'A 답', config: proposed, configChanged: true }));
     });
@@ -210,6 +214,8 @@ describe('useChat', () => {
     expect(s.messages.filter((m) => m.role === 'assistant')).toHaveLength(1);
     expect(s.messages.map((m) => m.content)).toEqual(['A', 'A 답']);
     expect(s.proposal).toEqual(proposed);
+    unsubscribe();
+    expect(proposalApplications).toBe(1);
     await waitFor(() => expect(b.result.current.pending).toBe(false));
     b.unmount();
   });
