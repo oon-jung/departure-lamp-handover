@@ -33,6 +33,7 @@ export class WebSerialTransport implements DeviceTransport {
   private bootEvent: Extract<DeviceEvent, { evt: 'boot' }> | null = null;
   private bootWaiters = new Set<() => void>();
   private deliberate = false;
+  private orphaned = 0;
   private readLoop: Promise<void> = Promise.resolve();
 
   constructor(private serial?: Serial) {}
@@ -54,6 +55,7 @@ export class WebSerialTransport implements DeviceTransport {
     this.splitter = new LineSplitter();
     this.bootEvent = null;
     this.deliberate = false;
+    this.orphaned = 0;
     this.connected = true;
     this.reader = port.readable.getReader();
     this.writer = port.writable.getWriter();
@@ -100,9 +102,47 @@ export class WebSerialTransport implements DeviceTransport {
     } catch {
       // read error is treated like the port going away
     }
-    if (this.connected && !this.deliberate) {
-      this.markDisconnected();
-      this.emit({ evt: 'log', level: 'warn', msg: 'disconnected' });
+    await this.fail(false);
+  }
+
+  /** Unexpected termination (EOF, read/write error): disconnect, warn once, free resources. */
+  private async fail(awaitLoop: boolean): Promise<void> {
+    if (!this.connected || this.deliberate) return;
+    this.markDisconnected();
+    this.emit({ evt: 'log', level: 'warn', msg: 'disconnected' });
+    await this.releaseResources(awaitLoop);
+  }
+
+  private async releaseResources(awaitLoop: boolean): Promise<void> {
+    const { reader, writer, port } = this;
+    this.reader = null;
+    this.writer = null;
+    this.port = null;
+    try {
+      await reader?.cancel();
+    } catch {
+      /* ignore */
+    }
+    if (awaitLoop) await this.readLoop;
+    try {
+      reader?.releaseLock();
+    } catch {
+      /* ignore */
+    }
+    try {
+      await writer?.close();
+    } catch {
+      /* ignore */
+    }
+    try {
+      writer?.releaseLock();
+    } catch {
+      /* ignore */
+    }
+    try {
+      await port?.close();
+    } catch {
+      /* ignore */
     }
   }
 
@@ -112,7 +152,12 @@ export class WebSerialTransport implements DeviceTransport {
     const rec = obj as Record<string, unknown>;
     if ('ok' in rec) {
       const p = this.pending;
-      if (!p) return; // late response after timeout, or unsolicited
+      if (this.orphaned > 0) {
+        // answer to a command that already timed out: firmware replies in order
+        this.orphaned -= 1;
+        return;
+      }
+      if (!p) return; // unsolicited
       const parsed = DeviceResponseSchema.safeParse(obj);
       this.settle();
       if (parsed.success) p.resolve(parsed.data as DeviceResponse);
@@ -166,16 +211,14 @@ export class WebSerialTransport implements DeviceTransport {
         }
         const timer = setTimeout(() => {
           if (this.pending?.timer === timer) {
+            this.orphaned += 1;
             this.settle();
             reject(new DeviceError('timeout'));
           }
         }, SEND_TIMEOUT_MS);
         this.pending = { resolve, reject, timer };
         this.writer.write(new TextEncoder().encode(JSON.stringify(cmd) + '\n')).catch(() => {
-          if (this.pending?.timer === timer) {
-            this.settle();
-            reject(new DeviceError('disconnected'));
-          }
+          void this.fail(true);
         });
       };
       if (this.pending || this.queue.length > 0) this.queue.push(start);
@@ -185,39 +228,8 @@ export class WebSerialTransport implements DeviceTransport {
 
   async disconnect(): Promise<void> {
     this.deliberate = true;
-    const reader = this.reader;
-    const writer = this.writer;
-    const port = this.port;
-    this.reader = null;
-    this.writer = null;
-    this.port = null;
     this.markDisconnected();
-    try {
-      await reader?.cancel();
-    } catch {
-      /* ignore */
-    }
-    await this.readLoop;
-    try {
-      reader?.releaseLock();
-    } catch {
-      /* ignore */
-    }
-    try {
-      await writer?.close();
-    } catch {
-      /* ignore */
-    }
-    try {
-      writer?.releaseLock();
-    } catch {
-      /* ignore */
-    }
-    try {
-      await port?.close();
-    } catch {
-      /* ignore */
-    }
+    await this.releaseResources(true);
   }
 
   onEvent(cb: (e: DeviceEvent) => void): () => void {

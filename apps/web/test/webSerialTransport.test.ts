@@ -94,16 +94,24 @@ describe('WebSerialTransport', () => {
     expect(await b).toMatchObject({ cmd: 'getSensors' });
   });
 
-  it('times out after 3 s and drops the late response', async () => {
+  it.each([
+    ['with cmd', '{"ok":true,"cmd":"getConfig","config":{}}\n'],
+    ['without cmd', '{"ok":true,"config":{}}\n'],
+  ])('keeps ordering after a timeout when the late response arrives (%s)', async (_n, late) => {
     const { t, fake } = await connected();
     const p = t.send({ cmd: 'getConfig' });
-    const assertion = expect(p).rejects.toMatchObject({ code: 'timeout' });
-    await vi.advanceTimersByTimeAsync(3000);
-    await assertion;
+    const timedOut = expect(p).rejects.toMatchObject({ code: 'timeout' });
     const next = t.send({ cmd: 'arm', armed: false });
+    let settled: unknown = 'pending';
+    void next.then((r) => (settled = r));
+    await vi.advanceTimersByTimeAsync(3000);
+    await timedOut;
+    expect(fake.written.join('')).toContain('"cmd":"arm"');
+    fake.push(late);
     await flush();
+    expect(settled).toBe('pending');
     fake.push('{"ok":true,"cmd":"arm"}\n');
-    expect(await next).toMatchObject({ cmd: 'arm' });
+    expect(await next).toEqual({ ok: true, cmd: 'arm' });
   });
 
   it('send rejects when the port closes mid-request', async () => {
@@ -155,6 +163,56 @@ describe('WebSerialTransport', () => {
     await t.disconnect();
     expect(fake.port.close).toHaveBeenCalled();
     expect(events).toEqual([]);
+    await expect(t.send({ cmd: 'ping' })).rejects.toMatchObject({ code: 'disconnected' });
+  });
+
+  it('cleans up locks after unexpected EOF and can reconnect', async () => {
+    const { t, fake } = await connected();
+    fake.close();
+    await flush();
+    await flush();
+    expect(fake.port.readable.locked).toBe(false);
+    expect(fake.port.writable.locked).toBe(false);
+    expect(fake.port.close).toHaveBeenCalled();
+    await expect(t.send({ cmd: 'ping' })).rejects.toMatchObject({ code: 'disconnected' });
+    // reconnect with a fresh port
+    const fake2 = makeFake();
+    (fake.serial.requestPort as ReturnType<typeof vi.fn>).mockResolvedValue(fake2.port);
+    const p = t.connect();
+    await flush();
+    fake2.push('{"evt":"boot","fw":"2","configLoaded":false}\n');
+    await flush();
+    fake2.push('{"ok":true,"cmd":"ping","fw":"2","schemaVersion":1}\n');
+    expect(await p).toEqual({ fw: '2', schemaVersion: 1, configLoaded: false });
+  });
+
+  it('write failure disconnects, rejects all queued sends and warns once', async () => {
+    const fake = makeFake();
+    let fail = false;
+    const port = fake.port as unknown as { writable: WritableStream<Uint8Array> };
+    port.writable = new WritableStream<Uint8Array>({
+      write(chunk) {
+        if (fail) return Promise.reject(new Error('boom'));
+        fake.written.push(dec.decode(chunk));
+      },
+    });
+    const { t } = await connected(fake);
+    const events: DeviceEvent[] = [];
+    t.onEvent((e) => events.push(e));
+    fail = true;
+    const a = t.send({ cmd: 'getConfig' });
+    const b = t.send({ cmd: 'ping' });
+    const c = t.send({ cmd: 'getSensors' });
+    const all = Promise.all(
+      [a, b, c].map((x) => expect(x).rejects.toMatchObject({ code: 'disconnected' })),
+    );
+    await flush();
+    await flush();
+    await all;
+    expect(events.filter((e) => e.evt === 'log')).toEqual([
+      { evt: 'log', level: 'warn', msg: 'disconnected' },
+    ]);
+    expect(fake.port.close).toHaveBeenCalled();
     await expect(t.send({ cmd: 'ping' })).rejects.toMatchObject({ code: 'disconnected' });
   });
 });
