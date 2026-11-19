@@ -1,0 +1,56 @@
+'use client';
+
+import { useState } from 'react';
+import { useDevice } from '../hooks/useDevice';
+import { ConnectStep } from './ConnectStep';
+import { DeviceStatus } from './DeviceStatus';
+import { DoneStep } from './DoneStep';
+import { RecognizeStep } from './RecognizeStep';
+import { SendStep } from './SendStep';
+import { SensorCheckStep } from './SensorCheckStep';
+
+type Step = 1 | 2 | 3 | 4 | 5;
+
+const LOST = '연결이 끊겼어요. 케이블을 확인하고 다시 연결해 주세요';
+
+export function ApplySteps() {
+  const { status, disconnect } = useDevice();
+  const [step, setStep] = useState<Step>(1);
+  const [prevStatus, setPrevStatus] = useState(status);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Adjust state while rendering when the device drops: back to step 1 with an error bar.
+  if (status !== prevStatus) {
+    setPrevStatus(status);
+    if (prevStatus === 'connected' && status !== 'connected') {
+      if (step >= 2) setNotice(LOST);
+      setStep(1);
+    }
+  }
+
+  const go = (s: Step) => {
+    setNotice(null);
+    setStep(s);
+  };
+
+  const leave = () => {
+    setStep(1); // before disconnect so an intentional disconnect shows no error bar
+    void disconnect();
+  };
+
+  return (
+    <>
+      <p className="hidden rounded-card border border-line bg-surface p-4 text-sm max-[599px]:block">
+        실물 램프 적용은 PC에서 해 주세요. 설정은 이 기기에 저장되어 있어요.
+      </p>
+      <div className="flex flex-col gap-6 max-[599px]:hidden">
+        {step === 1 && <ConnectStep notice={notice} onConnected={() => go(2)} />}
+        {step === 2 && <RecognizeStep onNext={() => go(3)} onDisconnect={leave} />}
+        {step === 3 && <SendStep onBackToDevice={() => go(1)} onCancel={() => go(2)} onSent={() => go(4)} />}
+        {step === 4 && <DoneStep onRetry={() => go(3)} onNext={() => go(5)} />}
+        {step === 5 && <SensorCheckStep onBack={() => go(4)} />}
+        <DeviceStatus />
+      </div>
+    </>
+  );
+}
