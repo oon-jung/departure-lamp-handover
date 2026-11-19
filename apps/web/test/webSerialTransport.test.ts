@@ -114,6 +114,61 @@ describe('WebSerialTransport', () => {
     expect(await next).toEqual({ ok: true, cmd: 'arm' });
   });
 
+  it('a reply that never arrives does not swallow the next command reply', async () => {
+    const { t, fake } = await connected();
+    const lost = expect(t.send({ cmd: 'getConfig' })).rejects.toMatchObject({ code: 'timeout' });
+    await vi.advanceTimersByTimeAsync(3000);
+    await lost;
+    await vi.advanceTimersByTimeAsync(3100); // the orphan credit expires
+    const next = t.send({ cmd: 'arm', armed: true });
+    await flush();
+    fake.push('{"ok":true,"cmd":"arm"}\n');
+    expect(await next).toEqual({ ok: true, cmd: 'arm' });
+  });
+
+  it('evt:boot mid-session resets ordering and rejects the pending send', async () => {
+    const { t, fake } = await connected();
+    const lost = expect(t.send({ cmd: 'getConfig' })).rejects.toMatchObject({ code: 'timeout' });
+    await vi.advanceTimersByTimeAsync(3000);
+    await lost;
+    const pending = t.send({ cmd: 'getSensors' });
+    const restarted = expect(pending).rejects.toMatchObject({ code: 'disconnected' });
+    await flush();
+    fake.push('{"evt":"boot","fw":"1.2.0","configLoaded":true}\n');
+    await flush();
+    await restarted;
+    const next = t.send({ cmd: 'arm', armed: false });
+    await flush();
+    fake.push('{"ok":true,"cmd":"arm"}\n');
+    expect(await next).toEqual({ ok: true, cmd: 'arm' });
+  });
+
+  it('resend succeeds when the first setConfig was lost', async () => {
+    const { t, fake } = await connected();
+    const cfg = { cmd: 'setConfig', config: {} } as unknown as Parameters<typeof t.send>[0];
+    const first = expect(t.send(cfg)).rejects.toMatchObject({ code: 'timeout' });
+    await vi.advanceTimersByTimeAsync(3000);
+    await first;
+    const second = t.send(cfg);
+    await flush();
+    fake.push('{"ok":true,"cmd":"setConfig","persisted":true}\n');
+    expect(await second).toMatchObject({ ok: true, cmd: 'setConfig' });
+  });
+
+  it('fails the connection after two consecutive timeouts', async () => {
+    const { t } = await connected();
+    const events: DeviceEvent[] = [];
+    t.onEvent((e) => events.push(e));
+    const a = expect(t.send({ cmd: 'getConfig' })).rejects.toMatchObject({ code: 'timeout' });
+    const b = expect(t.send({ cmd: 'getSensors' })).rejects.toMatchObject({ code: 'timeout' });
+    await vi.advanceTimersByTimeAsync(6000);
+    await a;
+    await b;
+    await flush();
+    expect(events).toContainEqual({ evt: 'log', level: 'warn', msg: 'disconnected' });
+    await expect(t.send({ cmd: 'ping' })).rejects.toMatchObject({ code: 'disconnected' });
+  });
+
   it('send rejects when the port closes mid-request', async () => {
     const { t, fake } = await connected();
     const events: DeviceEvent[] = [];

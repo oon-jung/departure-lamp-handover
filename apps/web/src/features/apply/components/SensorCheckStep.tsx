@@ -37,8 +37,16 @@ export function SensorCheckStep({ onBack }: { onBack(): void }) {
 
   useEffect(() => {
     if (!connected) return;
-    void refreshSensors();
-    const id = setInterval(() => void refreshSensors(), 1000);
+    let inflight = false;
+    const poll = () => {
+      if (inflight) return; // never queue polls behind a slow reply
+      inflight = true;
+      void refreshSensors().finally(() => {
+        inflight = false;
+      });
+    };
+    poll();
+    const id = setInterval(poll, 1000);
     return () => clearInterval(id);
   }, [connected, refreshSensors]);
 

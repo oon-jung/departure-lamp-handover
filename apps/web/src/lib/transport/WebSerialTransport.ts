@@ -15,6 +15,7 @@ const BOOT_WAIT_MS = 2500;
 const SEND_TIMEOUT_MS = 3000;
 
 interface Pending {
+  cmd: string;
   resolve: (r: DeviceResponse) => void;
   reject: (e: DeviceError) => void;
   timer: ReturnType<typeof setTimeout>;
@@ -33,7 +34,9 @@ export class WebSerialTransport implements DeviceTransport {
   private bootEvent: Extract<DeviceEvent, { evt: 'boot' }> | null = null;
   private bootWaiters = new Set<() => void>();
   private deliberate = false;
-  private orphaned = 0;
+  // Replies still owed for timed-out commands (firmware answers in order); each credit expires.
+  private orphans: Array<{ cmd: string; timer: ReturnType<typeof setTimeout> }> = [];
+  private consecutiveTimeouts = 0;
   private readLoop: Promise<void> = Promise.resolve();
 
   constructor(private serial?: Serial) {}
@@ -55,7 +58,8 @@ export class WebSerialTransport implements DeviceTransport {
     this.splitter = new LineSplitter();
     this.bootEvent = null;
     this.deliberate = false;
-    this.orphaned = 0;
+    this.clearOrphans();
+    this.consecutiveTimeouts = 0;
     this.connected = true;
     this.reader = port.readable.getReader();
     this.writer = port.writable.getWriter();
@@ -158,13 +162,22 @@ export class WebSerialTransport implements DeviceTransport {
     const rec = obj as Record<string, unknown>;
     if ('ok' in rec) {
       const p = this.pending;
-      if (this.orphaned > 0) {
-        // answer to a command that already timed out: firmware replies in order
-        this.orphaned -= 1;
-        return;
+      const replyCmd = typeof rec.cmd === 'string' ? rec.cmd : undefined;
+      const orphan = this.orphans[0];
+      if (orphan) {
+        // A reply naming the pending command answers it. A same-name reply is taken as the answer
+        // to the pending resend (the orphan's reply was most likely lost).
+        const forPending = p !== null && replyCmd !== undefined && replyCmd === p.cmd;
+        if (!forPending) {
+          this.dropOrphan(0); // answer to a command that already timed out
+          return;
+        }
+        if (replyCmd === orphan.cmd) this.dropOrphan(0);
       }
       if (!p) return; // unsolicited
+      if (replyCmd !== undefined && replyCmd !== p.cmd) return; // stale reply for another command
       const parsed = DeviceResponseSchema.safeParse(obj);
+      this.consecutiveTimeouts = 0;
       this.settle();
       if (parsed.success) p.resolve(parsed.data as DeviceResponse);
       else p.reject(new DeviceError('protocol', 'malformed response'));
@@ -174,6 +187,15 @@ export class WebSerialTransport implements DeviceTransport {
       const ev = DeviceEventSchema.safeParse(obj);
       if (!ev.success) return;
       if (ev.data.evt === 'boot') {
+        if (this.bootEvent !== null) {
+          // the device restarted mid-session: it owes no replies for anything sent before
+          this.clearOrphans();
+          const p = this.pending;
+          if (p) {
+            this.settle();
+            p.reject(new DeviceError('disconnected', 'device restarted'));
+          }
+        }
         this.bootEvent = ev.data;
         for (const w of [...this.bootWaiters]) w();
       }
@@ -185,6 +207,16 @@ export class WebSerialTransport implements DeviceTransport {
     for (const cb of [...this.listeners]) cb(e);
   }
 
+  private dropOrphan(i: number): void {
+    const [o] = this.orphans.splice(i, 1);
+    if (o) clearTimeout(o.timer);
+  }
+
+  private clearOrphans(): void {
+    for (const o of this.orphans) clearTimeout(o.timer);
+    this.orphans = [];
+  }
+
   private settle(): void {
     if (this.pending) clearTimeout(this.pending.timer);
     this.pending = null;
@@ -193,6 +225,7 @@ export class WebSerialTransport implements DeviceTransport {
 
   private markDisconnected(): void {
     this.connected = false;
+    this.clearOrphans();
     if (this.pending) {
       clearTimeout(this.pending.timer);
       const p = this.pending;
@@ -217,12 +250,22 @@ export class WebSerialTransport implements DeviceTransport {
         }
         const timer = setTimeout(() => {
           if (this.pending?.timer === timer) {
-            this.orphaned += 1;
+            const orphan = {
+              cmd: cmd.cmd,
+              timer: setTimeout(() => {
+                const i = this.orphans.indexOf(orphan);
+                if (i >= 0) this.orphans.splice(i, 1);
+              }, SEND_TIMEOUT_MS),
+            };
+            this.orphans.push(orphan);
+            this.consecutiveTimeouts += 1;
             this.settle();
             reject(new DeviceError('timeout'));
+            // two silent commands in a row: the link is no longer trustworthy
+            if (this.consecutiveTimeouts >= 2) void this.fail(true);
           }
         }, SEND_TIMEOUT_MS);
-        this.pending = { resolve, reject, timer };
+        this.pending = { cmd: cmd.cmd, resolve, reject, timer };
         this.writer.write(new TextEncoder().encode(JSON.stringify(cmd) + '\n')).catch(() => {
           void this.fail(true);
         });
