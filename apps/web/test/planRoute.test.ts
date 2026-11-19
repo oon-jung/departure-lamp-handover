@@ -1,8 +1,15 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_CONFIG } from '@lamp/schema';
+import { DEFAULT_CONFIG, LampPlanInputSchema } from '@lamp/schema';
+import { getProvider } from '@/lib/llm';
+import { FALLBACK_MESSAGE } from '@/lib/plan/pipeline';
 import { POST } from '@/app/api/plan/route';
 import { PlanResponseSchema } from '@/lib/planRequest';
+
+vi.mock('@/lib/llm', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/llm')>();
+  return { ...actual, getProvider: vi.fn(actual.getProvider) };
+});
 
 const call = (body: unknown) =>
   POST(
@@ -14,7 +21,11 @@ const call = (body: unknown) =>
   );
 
 describe('POST /api/plan', () => {
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    vi.mocked(getProvider).mockReset();
+    vi.mocked(getProvider).mockImplementation((await vi.importActual<typeof import('@/lib/llm')>('@/lib/llm')).getProvider);
+  });
 
   it('returns 400 for empty messages', async () => {
     const res = await call({ messages: [], currentConfig: null });
@@ -38,7 +49,9 @@ describe('POST /api/plan', () => {
     expect(body.config?.calibration).toEqual(currentConfig.calibration);
   });
 
-  it('rejects oversized content and too many messages', async () => {
+  it('rejects 21 messages and 2001-char content before calling the provider', async () => {
+    const propose = vi.fn();
+    vi.mocked(getProvider).mockReturnValueOnce({ id: 'fake', propose });
     const long = await call({ messages: [{ role: 'user', content: 'a'.repeat(2001) }], currentConfig: null });
     expect(long.status).toBe(400);
     const many = await call({
@@ -46,6 +59,36 @@ describe('POST /api/plan', () => {
       currentConfig: null,
     });
     expect(many.status).toBe(400);
+    expect(getProvider).not.toHaveBeenCalled();
+    expect(propose).not.toHaveBeenCalled();
+  });
+
+  it('falls back to DEFAULT_CONFIG after one retry, keeping the caller calibration', async () => {
+    const good = LampPlanInputSchema.parse(DEFAULT_CONFIG);
+    const bad = { ...good, items: [{ ...good.items[0], oledLabel: '지갑' }, ...good.items.slice(1)] };
+    const propose = vi.fn().mockResolvedValue({ assistantMessage: 'x', planInput: bad });
+    vi.mocked(getProvider).mockReturnValueOnce({ id: 'fake', propose });
+    const calibration = {
+      ...DEFAULT_CONFIG.calibration,
+      pan: { ...DEFAULT_CONFIG.calibration.pan, user: 45 },
+    };
+    const currentConfig = {
+      ...DEFAULT_CONFIG,
+      behaviors: {
+        ...DEFAULT_CONFIG.behaviors,
+        missingItem: { ...DEFAULT_CONFIG.behaviors.missingItem, intensity: 'high' as const },
+      },
+      timing: { ...DEFAULT_CONFIG.timing, repeatIntervalMs: 8000 },
+      calibration,
+    };
+    const res = await call({ messages: [{ role: 'user', content: '안녕' }], currentConfig });
+    expect(res.status).toBe(200);
+    expect(propose).toHaveBeenCalledTimes(2);
+    const body = PlanResponseSchema.parse(await res.json());
+    expect(body.assistantMessage).toBe(FALLBACK_MESSAGE);
+    expect(body.assistantMessage).toBe('제안을 만들지 못해 기본 설정으로 시작합니다. 직접 다듬기에서 바꿔 보세요.');
+    expect(body.configChanged).toBe(true);
+    expect(body.config).toEqual({ ...DEFAULT_CONFIG, calibration });
   });
 
   it('reduces 400 issues to paths in production', async () => {
