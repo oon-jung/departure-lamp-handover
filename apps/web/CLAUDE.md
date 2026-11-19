@@ -2,12 +2,19 @@
 
 루트 `CLAUDE.md`를 먼저 따른다. 이 앱은 Next.js App Router이며 버전이 학습 데이터와 다르다. 코드를 쓰기 전에 `AGENTS.md`의 안내대로 `node_modules/next/dist/docs/`를 읽는다.
 
-- 라우트: `/chat` `/customize` `/simulate` `/apply`, API는 `src/app/api/plan/route.ts`.
+- 라우트: `/` `/chat` `/customize` `/customize/{items,detail,summary}` `/simulate` `/apply` `/login`, API는 `/api/plan`, `/api/auth/*`. `/apply` 보호는 `src/proxy.ts`에서 한다.
 - 설정(`LampConfig`)의 유일한 소유자는 Zustand 스토어 `src/store/useLampStore.ts`다. 컴포넌트는 로컬 state에 설정 사본을 두지 않고 스토어를 읽고 갱신한다.
 - 3D(R3F) 코드는 `src/features/simulate` 아래에만 둔다.
 - Web Serial 코드는 `src/lib/transport` 아래에만 둔다. 화면은 `DeviceTransport` 인터페이스로만 접근한다.
 - AI 도구 입력 스키마(`lamp-plan-input.schema.json`)에 `calibration`을 넣지 않는다. 서보 보정은 사용자가 `/customize`에서 직접 한다.
-- `src/app/api/plan` 을 수정하기 전에 `claude-api` 스킬을 로드한다. `ANTHROPIC_API_KEY`는 서버에서만 읽는다.
+- 공급자 어댑터는 `src/lib/llm/<provider>.ts`에만 둔다. `LLM_PROVIDER`로 선택하며 기본값은 `stub`이다. Claude 어댑터를 추가할 때 `claude-api` 스킬을 로드한다.
+- 환경변수: `LLM_PROVIDER`, `OWNER_PASSWORD_HASH`, `AUTH_COOKIE_SECRET`(32자 이상), `PLAN_DAILY_CAP`, `NEXT_PUBLIC_DEFAULT_TRANSPORT=serial|mock`(http는 Stretch), `NODE_ENV`. LLM 키는 서버 전용이며 `ANTHROPIC_API_KEY`/`OPENAI_API_KEY`는 Q3 결정 후 사용한다.
 - 스키마와 엔진은 `@lamp/schema`, `@lamp/behavior-engine`에서 가져온다. 규칙을 앱 안에 복제하지 않는다.
 - UI 카피는 한국어, OLED 문자열은 ASCII.
 - 확인: `pnpm --filter ./apps/web build`, 전체는 `tools/check.sh`.
+
+## 화면 구조
+
+모든 페이지는 `AppShell` 안에서 렌더링한다. 사이드바는 홈·대화창·설정·미리보기로 구성한다. 편집 화면은 `draft`만 갱신하고 `saveDraft`/`discardDraft`로 저장하거나 버린다. `SettingsSummary`는 저장된 `config`를 읽는다.
+
+Figma 참고: 화면 원본은 Figma `xD3gnmdNWgzqWr7h8m2HmC`, 대응표 `docs/02-design/ui/figma-wireframe-map.md`, 구현 시 `get_design_context`로 읽고 §5.3 토큰으로만 표현한다.
