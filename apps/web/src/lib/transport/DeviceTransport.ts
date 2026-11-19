@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { LampConfig } from '@lamp/schema';
+import type { Intensity, LampConfig, MotionType } from '@lamp/schema';
 
 // 구현(WebSerialTransport, MockTransport)은 Task 7. 여기에는 타입과 zod만 둔다.
 
@@ -16,7 +16,7 @@ export type DeviceCommand =
   | { cmd: 'ping' }
   | { cmd: 'setConfig'; config: LampConfig }
   | { cmd: 'getConfig' }
-  | { cmd: 'test'; motion: string; intensity: string; repeat: number }
+  | { cmd: 'test'; motion: MotionType; intensity: Intensity; repeat: number }
   | { cmd: 'setServo'; pan: number; tilt: number }
   | { cmd: 'mock'; pir: boolean; remaining: [boolean, boolean, boolean]; door: boolean }
   | { cmd: 'mode'; mode: 'live' | 'mock' }
