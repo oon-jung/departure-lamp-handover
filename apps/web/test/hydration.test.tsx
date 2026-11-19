@@ -1,0 +1,61 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
+import { hydrateRoot } from 'react-dom/client';
+import { DEFAULT_CONFIG } from '@lamp/schema';
+
+vi.mock('next/link', () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+describe('store hydration', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    localStorage.clear();
+  });
+
+  it('first client render matches the server HTML for a returning visitor, then rehydrates', async () => {
+    const saved = {
+      ...DEFAULT_CONFIG,
+      items: DEFAULT_CONFIG.items.map((it, i) => (i === 0 ? { ...it, label: '저장된물건' } : it)),
+    };
+    localStorage.setItem(
+      'lamp-config-v1',
+      JSON.stringify({ state: { config: saved, draft: saved, messages: [], proposal: null }, version: 2 }),
+    );
+    const { ItemsCard } = await import('@/features/home/components/ItemsCard');
+    const { StoreHydrator } = await import('@/store/StoreHydrator');
+    const { useLampStore } = await import('@/store/useLampStore');
+
+    const App = ({ hydrate }: { hydrate: boolean }) => (
+      <>
+        {hydrate ? <StoreHydrator /> : null}
+        <ItemsCard />
+      </>
+    );
+    const html = renderToString(<App hydrate={false} />);
+    expect(html).not.toContain('저장된물건');
+
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    document.body.appendChild(container);
+    const errors: unknown[] = [];
+    let root!: ReturnType<typeof hydrateRoot>;
+    await act(async () => {
+      root = hydrateRoot(container, <App hydrate={false} />, { onRecoverableError: (e) => errors.push(e) });
+    });
+    expect(errors).toEqual([]);
+    expect(container.textContent).not.toContain('저장된물건');
+
+    await act(async () => {
+      root.render(<App hydrate />);
+    });
+    expect(useLampStore.getState().config.items[0].label).toBe('저장된물건');
+    expect(container.textContent).toContain('저장된물건');
+    expect(errors).toEqual([]);
+  });
+});

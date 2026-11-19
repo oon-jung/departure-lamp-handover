@@ -57,6 +57,7 @@ export const useLampStore = create<LampStore>()(
     {
       name: 'lamp-config-v1',
       version: 2,
+      skipHydration: true, // rehydrated by <StoreHydrator /> after hydration, so SSR HTML (defaults) matches
       storage: createJSONStorage(() => localStorage),
       partialize: (s) => ({
         config: s.config,
