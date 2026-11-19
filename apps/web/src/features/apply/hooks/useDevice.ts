@@ -168,22 +168,25 @@ export function useDevice(factory: () => DeviceTransport = createTransport) {
     }
   }, []);
 
-  const setArmed = useCallback(async (b: boolean) => {
+  /** Resolves true when the lamp accepted the command. */
+  const setArmed = useCallback(async (b: boolean): Promise<boolean> => {
     try {
       const res = await requireTransport().send({ cmd: 'arm', armed: b });
       if (res.ok) useDeviceStore.getState().setArmed(b);
+      return res.ok;
     } catch {
-      // keep the previous value
+      return false; // keep the previous value
     }
   }, []);
 
-  const testMotion = useCallback(async (situation: Situation) => {
+  const testMotion = useCallback(async (situation: Situation): Promise<boolean> => {
     const b = useLampStore.getState().config.behaviors[situation];
     const motion = b.motion === 'none' ? DEFAULT_CONFIG.behaviors[situation].motion : b.motion;
     try {
-      await requireTransport().send({ cmd: 'test', motion, intensity: b.intensity, repeat: b.repeat });
+      const res = await requireTransport().send({ cmd: 'test', motion, intensity: b.intensity, repeat: b.repeat });
+      return res.ok;
     } catch {
-      // the event log shows disconnects
+      return false; // the event log shows disconnects
     }
   }, []);
 

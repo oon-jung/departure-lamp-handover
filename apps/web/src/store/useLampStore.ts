@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { DEFAULT_CONFIG, type LampConfig } from '@lamp/schema';
+import { DEFAULT_CONFIG, LampConfigSchema, type LampConfig } from '@lamp/schema';
 
 export interface ChatMessage {
   id: string;
@@ -23,6 +23,13 @@ interface LampStore {
   setProposal(c: LampConfig | null): void;
   acceptProposal(): void;
   clearChat(): void;
+}
+
+interface LampConfigHolder {
+  config: unknown;
+  draft: unknown;
+  messages: ChatMessage[];
+  proposal: unknown;
 }
 
 function newId(): string {
@@ -67,10 +74,24 @@ export const useLampStore = create<LampStore>()(
       }),
       migrate: (persisted, version) => {
         if (version < 2) {
-          const config = (persisted as { config: LampConfig }).config;
-          return { config, draft: config, messages: [], proposal: null };
+          const config = (persisted as { config?: LampConfig } | null)?.config;
+          return { config, draft: config, messages: [], proposal: null } as never;
         }
         return persisted as never;
+      },
+      // Persisted configs are untrusted: an invalid one falls back to the default instead of breaking /api/plan.
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<LampConfigHolder>;
+        const config = LampConfigSchema.safeParse(p.config);
+        const draft = LampConfigSchema.safeParse(p.draft);
+        const proposal = LampConfigSchema.safeParse(p.proposal);
+        return {
+          ...current,
+          config: config.success ? config.data : DEFAULT_CONFIG,
+          draft: draft.success ? draft.data : config.success ? config.data : DEFAULT_CONFIG,
+          messages: Array.isArray(p.messages) ? p.messages : [],
+          proposal: proposal.success ? proposal.data : null,
+        };
       },
     },
   ),

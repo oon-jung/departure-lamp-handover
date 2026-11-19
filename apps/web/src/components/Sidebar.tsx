@@ -30,6 +30,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
         href={item.href}
         aria-current={current ? 'page' : undefined}
         onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; // let the browser open new tabs
           e.preventDefault();
           onNavigate(item.href);
         }}

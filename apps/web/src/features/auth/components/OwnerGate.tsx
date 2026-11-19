@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-export function OwnerGate() {
+export function OwnerGate({ loginHref }: { loginHref?: string } = {}) {
   return (
     <section className="rounded-card border border-line bg-surface p-6">
       <h2 className="text-lg font-semibold">소유자 인증</h2>
@@ -13,6 +13,14 @@ export function OwnerGate() {
       >
         미리보기로
       </Link>
+      {loginHref ? (
+        <Link
+          href={loginHref}
+          className="mt-4 ml-4 inline-flex min-h-[44px] items-center text-sm font-semibold text-accent underline"
+        >
+          소유자 로그인
+        </Link>
+      ) : null}
     </section>
   );
 }

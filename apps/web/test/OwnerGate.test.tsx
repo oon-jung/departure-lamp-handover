@@ -34,6 +34,11 @@ describe('OwnerGate', () => {
     expect(screen.getByRole('link', { name: '미리보기로' }).getAttribute('href')).toBe('/simulate');
   });
 
+  it('shows an owner login link when loginHref is given', () => {
+    render(<OwnerGate loginHref="/login?next=%2Fapply" />);
+    expect(screen.getByRole('link', { name: '소유자 로그인' }).getAttribute('href')).toBe('/login?next=%2Fapply');
+  });
+
   it('OwnerBadge shows 소유자 when owner', async () => {
     mockSession(true);
     render(<OwnerBadge />);

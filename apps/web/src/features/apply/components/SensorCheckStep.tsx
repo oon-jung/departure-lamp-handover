@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -34,6 +34,11 @@ export function SensorCheckStep({ onBack }: { onBack(): void }) {
   const router = useRouter();
   const { status, sensors, armed, refreshSensors, setArmed, testMotion } = useDevice();
   const connected = status === 'connected';
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const UNSUPPORTED = '램프가 이 명령을 아직 지원하지 않아요';
+  const run = async (action: () => Promise<boolean>) => {
+    setFeedback((await action()) ? null : UNSUPPORTED);
+  };
 
   useEffect(() => {
     if (!connected) return;
@@ -83,22 +88,27 @@ export function SensorCheckStep({ onBack }: { onBack(): void }) {
         <h3 className="text-lg font-bold">동작 테스트</h3>
         <p className="text-sm">아래 버튼으로 램프 동작을 확인합니다.</p>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" disabled={!connected} onClick={() => void testMotion('missingItem')}>
+          <Button variant="secondary" disabled={!connected} onClick={() => void run(() => testMotion('missingItem'))}>
             가리키기
           </Button>
-          <Button variant="secondary" disabled={!connected} onClick={() => void testMotion('allReady')}>
+          <Button variant="secondary" disabled={!connected} onClick={() => void run(() => testMotion('allReady'))}>
             끄덕이기
           </Button>
-          <Button variant="secondary" disabled={!connected} onClick={() => void testMotion('doorWarning')}>
+          <Button variant="secondary" disabled={!connected} onClick={() => void run(() => testMotion('doorWarning'))}>
             흔들기
           </Button>
         </div>
+        {feedback ? (
+          <p role="status" className="text-sm font-medium text-warn">
+            {feedback}
+          </p>
+        ) : null}
       </Card>
 
       <Card className="flex flex-col gap-3 bg-soft">
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-lg font-bold">시연 준비</h3>
-          <Toggle checked={armed} onChange={(b) => void setArmed(b)} label="arm" />
+          <Toggle checked={armed} onChange={(b) => void run(() => setArmed(b))} label="arm" />
         </div>
         <ul className="flex flex-col gap-1 text-sm">
           {DEMO_STEPS.map((t) => (

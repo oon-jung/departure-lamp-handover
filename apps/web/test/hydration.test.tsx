@@ -58,4 +58,15 @@ describe('store hydration', () => {
     expect(container.textContent).toContain('저장된물건');
     expect(errors).toEqual([]);
   });
+
+  it('falls back to the default config when the persisted one is invalid', async () => {
+    localStorage.setItem(
+      'lamp-config-v1',
+      JSON.stringify({ state: { config: { bogus: true }, draft: { bogus: true }, messages: [], proposal: null }, version: 2 }),
+    );
+    const { useLampStore } = await import('@/store/useLampStore');
+    await useLampStore.persist.rehydrate();
+    expect(useLampStore.getState().config).toEqual(DEFAULT_CONFIG);
+    expect(useLampStore.getState().draft).toEqual(DEFAULT_CONFIG);
+  });
 });

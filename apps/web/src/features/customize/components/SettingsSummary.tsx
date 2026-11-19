@@ -39,10 +39,12 @@ export function SettingsSummary({ readOnly = false }: { readOnly?: boolean } = {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-2xl font-bold">전체 설정 확인</h1>
-        <p className="mt-1 text-muted">저장된 설정을 한눈에 확인해요.</p>
-      </div>
+      {readOnly ? null : (
+        <div>
+          <h1 className="text-2xl font-bold">전체 설정 확인</h1>
+          <p className="mt-1 text-muted">저장된 설정을 한눈에 확인해요.</p>
+        </div>
+      )}
       <Block title="준비할 물건" links={editLinks([{ href: '/customize/items', label: '수정' }])}>
         <ol className="flex flex-col gap-1 text-sm">
           {config.items.map((it, i) => (

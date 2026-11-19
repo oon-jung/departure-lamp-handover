@@ -134,6 +134,7 @@ describe('ApplySteps stale completions and read-only summary', () => {
     fireEvent.click(screen.getByRole('button', { name: '설정 전송으로' }));
     fireEvent.click(screen.getByRole('button', { name: '전체 설정 보기' }));
     expect(screen.getByText('준비할 물건')).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
     expect(screen.queryAllByRole('link', { name: /수정/ })).toHaveLength(0);
     expect(screen.queryByRole('link', { name: '미리보기로' })).toBeNull();
     expect(screen.queryByRole('link', { name: '램프에 적용' })).toBeNull();
@@ -174,6 +175,19 @@ describe('ApplySteps reconnect and initial step', () => {
   });
 });
 
+describe('SendStep with an invalid saved config', () => {
+  it('disables 램프에 전송 and shows the error status', async () => {
+    const bad = { ...useLampStore.getState().config, name: '' };
+    useLampStore.setState({ config: bad, draft: bad });
+    render(<ApplySteps />);
+    fireEvent.click(screen.getByRole('button', { name: '연결 시작' }));
+    await screen.findByText('2. 기기 인식');
+    fireEvent.click(screen.getByRole('button', { name: '설정 전송으로' }));
+    expect(screen.getByRole('button', { name: '램프에 전송' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText('저장된 설정에 오류가 있어 전송할 수 없어요')).toBeTruthy();
+  });
+});
+
 describe('SensorCheckStep', () => {
   it('renders null values as "연결 후 확인" and sends a test command', async () => {
     const t = new MockTransport();
@@ -186,6 +200,20 @@ describe('SensorCheckStep', () => {
     await waitFor(() => expect(dev().sensors).not.toBeNull());
     fireEvent.click(screen.getByRole('button', { name: '가리키기' }));
     await waitFor(() => expect(spy.mock.calls.some(([c]) => c.cmd === 'test')).toBe(true));
+  });
+
+  it('tells the user when the lamp rejects a test command', async () => {
+    const t = new MockTransport();
+    const orig = t.send.bind(t);
+    vi.spyOn(t, 'send').mockImplementation(async (c) =>
+      c.cmd === 'test' ? { ok: false, error: 'unknown cmd' } : orig(c),
+    );
+    dev().setTransport(t);
+    await t.connect();
+    dev().setStatus('connected');
+    render(<SensorCheckStep onBack={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: '가리키기' }));
+    await screen.findByText('램프가 이 명령을 아직 지원하지 않아요');
   });
 
   it('polls once a second and stops on unmount', async () => {

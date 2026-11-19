@@ -67,6 +67,25 @@ describe('AppShell', () => {
     expect(blocked()).toBe(false);
   });
 
+  it('keeps editing when the dialog is dismissed with 계속 수정', () => {
+    useLampStore.getState().updateDraft((c) => ({ ...c, name: '수정' }));
+    render(<AppShell title="나의 현관">x</AppShell>);
+    fireEvent.click(screen.getAllByText('홈')[0]);
+    fireEvent.click(screen.getByText('계속 수정'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+    expect(selectIsDirty(useLampStore.getState())).toBe(true);
+  });
+
+  it('lets modifier-clicks through to the browser without opening the dialog', () => {
+    useLampStore.getState().updateDraft((c) => ({ ...c, name: '수정' }));
+    render(<AppShell title="나의 현관">x</AppShell>);
+    const notPrevented = fireEvent.click(screen.getAllByText('홈')[0], { ctrlKey: true });
+    expect(notPrevented).toBe(true);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it('navigates directly when clean', () => {
     render(<AppShell title="나의 현관">x</AppShell>);
     fireEvent.click(screen.getAllByText('대화창')[0]);
