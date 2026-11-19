@@ -199,6 +199,35 @@ describe('SpeedRepeatTab', () => {
   });
 });
 
+describe('SpeedRepeatTab advanced bounds', () => {
+  it('carries schema min/max on the inputs and clamps out-of-range values on blur', () => {
+    render(<SpeedRepeatTab />);
+    const bounds: [string, string, string, number][] = [
+      ['확인 지연 (ms)', '0', '3000', 0],
+      ['자리 비움 판단 시간 (ms)', '1000', '300000', 0],
+      ['감지 대기 시간 (ms)', '0', '60000', 0],
+    ];
+    for (const [label, min, max] of bounds) {
+      const input = screen.getByLabelText(label) as HTMLInputElement;
+      expect(input.min).toBe(min);
+      expect(input.max).toBe(max);
+      expect(input.step).toBe('20');
+    }
+    const check = screen.getByLabelText('확인 지연 (ms)');
+    fireEvent.change(check, { target: { value: '9000' } });
+    fireEvent.blur(check);
+    expect(lamp().draft.timing.checkDelayMs).toBe(3000);
+    const presence = screen.getByLabelText('자리 비움 판단 시간 (ms)');
+    fireEvent.change(presence, { target: { value: '200' } });
+    fireEvent.blur(presence);
+    expect(lamp().draft.timing.presenceTimeoutMs).toBe(1000);
+    const cooldown = screen.getByLabelText('감지 대기 시간 (ms)');
+    fireEvent.change(cooldown, { target: { value: '-20' } });
+    fireEvent.blur(cooldown);
+    expect(lamp().draft.timing.pirCooldownMs).toBe(0);
+  });
+});
+
 describe('DirectionTab', () => {
   it('writes angles to the draft', () => {
     render(<DirectionTab />);

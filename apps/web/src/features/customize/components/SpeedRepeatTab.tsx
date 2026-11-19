@@ -1,6 +1,6 @@
 'use client';
 
-import { SITUATIONS, type LampConfig, type Situation } from '@lamp/schema';
+import { LampConfigSchema, SITUATIONS, type LampConfig, type Situation } from '@lamp/schema';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { useLampStore } from '@/store/useLampStore';
@@ -16,6 +16,12 @@ const ADVANCED: { key: TimingKey; label: string }[] = [
   { key: 'presenceTimeoutMs', label: '자리 비움 판단 시간 (ms)' },
   { key: 'pirCooldownMs', label: '감지 대기 시간 (ms)' },
 ];
+
+// 범위는 스키마(zod 검사)에서 읽는다. UI에 숫자를 복제하지 않는다.
+function timingBounds(key: TimingKey): { min: number; max: number } {
+  const field = LampConfigSchema.shape.timing.shape[key];
+  return { min: field.minValue ?? 0, max: field.maxValue ?? Number.MAX_SAFE_INTEGER };
+}
 
 export function SpeedRepeatTab() {
   const behaviors = useLampStore((s) => s.draft.behaviors);
@@ -84,20 +90,30 @@ export function SpeedRepeatTab() {
       <details className="rounded-card border border-line bg-surface p-5">
         <summary className="min-h-[44px] cursor-pointer text-lg font-bold">고급</summary>
         <div className="mt-3 flex flex-col gap-3">
-          {ADVANCED.map(({ key, label }) => (
-            <label key={key} className="flex items-center justify-between gap-3 text-sm font-medium">
-              {label}
-              <input
-                type="number"
-                step={20}
-                className={NUMBER_INPUT}
-                value={timing[key]}
-                onChange={(e) => {
-                  if (e.target.value !== '') setTiming(key, Number(e.target.value));
-                }}
-              />
-            </label>
-          ))}
+          {ADVANCED.map(({ key, label }) => {
+            const { min, max } = timingBounds(key);
+            return (
+              <label key={key} className="flex items-center justify-between gap-3 text-sm font-medium">
+                {label}
+                <input
+                  type="number"
+                  step={20}
+                  min={min}
+                  max={max}
+                  className={NUMBER_INPUT}
+                  value={timing[key]}
+                  onChange={(e) => {
+                    if (e.target.value !== '') setTiming(key, Number(e.target.value));
+                  }}
+                  onBlur={(e) => {
+                    const n = Number(e.target.value);
+                    const clamped = Math.min(max, Math.max(min, Number.isFinite(n) ? n : min));
+                    if (clamped !== timing[key] || e.target.value === '') setTiming(key, clamped);
+                  }}
+                />
+              </label>
+            );
+          })}
         </div>
       </details>
     </div>
