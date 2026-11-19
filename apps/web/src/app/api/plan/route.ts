@@ -1,8 +1,17 @@
 import { PlanRequestSchema, type PlanResponse } from '@/lib/planRequest';
+import { clientIp } from '@/lib/clientIp';
+import { planLimiter } from '@/lib/rateLimit';
 import { getProvider } from '@/lib/llm';
 import { FALLBACK_MESSAGE, fallbackConfig, runPlan } from '@/lib/plan/pipeline';
 
 export async function POST(req: Request): Promise<Response> {
+  const limit = planLimiter.check(clientIp(req));
+  if (!limit.ok) {
+    return Response.json(
+      { error: 'rate_limited', retryAfterSec: limit.retryAfterSec },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } },
+    );
+  }
   let json: unknown;
   try {
     json = await req.json();

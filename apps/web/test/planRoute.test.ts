@@ -1,9 +1,10 @@
 // @vitest-environment node
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CONFIG, LampPlanInputSchema } from '@lamp/schema';
 import { getProvider } from '@/lib/llm';
 import { FALLBACK_MESSAGE } from '@/lib/plan/pipeline';
 import { POST } from '@/app/api/plan/route';
+import { planLimiter } from '@/lib/rateLimit';
 import { PlanResponseSchema } from '@/lib/planRequest';
 
 vi.mock('@/lib/llm', async (importOriginal) => {
@@ -21,6 +22,8 @@ const call = (body: unknown) =>
   );
 
 describe('POST /api/plan', () => {
+  beforeEach(() => planLimiter.reset());
+
   afterEach(async () => {
     vi.unstubAllEnvs();
     vi.mocked(getProvider).mockReset();
@@ -109,5 +112,22 @@ describe('POST /api/plan', () => {
     expect(body.config.items).toHaveLength(3);
     expect(typeof body.assistantMessage).toBe('string');
     spy.mockRestore();
+  });
+
+  it('returns 429 with Retry-After on the 11th call from one IP, before parsing or provider', async () => {
+    const ok = JSON.stringify({ messages: [{ role: 'user', content: '안녕' }], currentConfig: null });
+    const send = (ip: string, body = ok) =>
+      POST(new Request('http://localhost/api/plan', { method: 'POST', headers: { 'x-forwarded-for': ip }, body }));
+    for (let i = 0; i < 10; i++) expect((await send('9.9.9.9')).status).toBe(200);
+    vi.mocked(getProvider).mockClear();
+    const res = await send('9.9.9.9', 'not json');
+    expect(res.status).toBe(429);
+    const body = await res.json();
+    expect(body.error).toBe('rate_limited');
+    expect(body.retryAfterSec).toBeGreaterThanOrEqual(1);
+    expect(body.retryAfterSec).toBeLessThanOrEqual(60);
+    expect(res.headers.get('Retry-After')).toBe(String(body.retryAfterSec));
+    expect(getProvider).not.toHaveBeenCalled();
+    expect((await send('8.8.8.8')).status).toBe(200);
   });
 });
