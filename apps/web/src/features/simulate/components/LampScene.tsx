@@ -14,14 +14,28 @@ export interface LampSceneProps extends LampModelProps {
   overlay?: ReactNode;
 }
 
+let cached: boolean | null = null;
+
+/** 클라이언트에서 한 번만 탐지하고 결과를 캐시한다. SSR에서는 항상 false이며 캐시하지 않는다. */
 export function isWebGLAvailable(): boolean {
   if (typeof document === 'undefined') return false;
+  if (cached !== null) return cached;
   try {
     const canvas = document.createElement('canvas');
-    return Boolean(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
+    const ctx = (canvas.getContext('webgl2') ?? canvas.getContext('webgl')) as
+      | WebGLRenderingContext
+      | WebGL2RenderingContext
+      | null;
+    cached = Boolean(ctx);
+    ctx?.getExtension?.('WEBGL_lose_context')?.loseContext();
   } catch {
-    return false;
+    cached = false;
   }
+  return cached;
+}
+
+export function __resetWebGLProbeForTests(): void {
+  cached = null;
 }
 
 const subscribeNever = () => () => {};

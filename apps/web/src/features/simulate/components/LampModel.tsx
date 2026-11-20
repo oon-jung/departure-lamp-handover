@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+import { Object3D } from 'three';
 import { doorToRad, ledToIntensity, panToRad, tiltToRad } from '../lib/pose';
 
 // 3D 머티리얼 색은 globals.css @theme 토큰과 같은 값.
@@ -20,8 +22,10 @@ export interface LampModelProps {
   itemLabels: [string, string, string];
 }
 
-export function LampModel({ pan, tilt, led, remaining, doorOpen, itemLabels }: LampModelProps) {
+export function LampModel({ pan, tilt, led, remaining, doorOpen }: LampModelProps) {
   const intensity = ledToIntensity(led);
+  // 스포트라이트 타깃은 Head의 자식이어야 틸트를 따라간다.
+  const target = useMemo(() => new Object3D(), []);
   return (
     <group>
       <mesh name="Desk" rotation={[-Math.PI / 2, 0, 0]}>
@@ -52,9 +56,10 @@ export function LampModel({ pan, tilt, led, remaining, doorOpen, itemLabels }: L
               emissiveIntensity={intensity}
             />
           </mesh>
+          <primitive object={target} position={[0, -0.3, 0.4]} />
           <spotLight
             position={[0, 0, 0.06]}
-            target-position={[0, -0.3, 0.4]}
+            target={target}
             color={COLOR_ACCENT}
             intensity={intensity * 3}
             angle={0.6}
@@ -73,7 +78,6 @@ export function LampModel({ pan, tilt, led, remaining, doorOpen, itemLabels }: L
         <mesh
           key={`item-${i}`}
           name={`Item_${i}`}
-          userData={{ label: itemLabels[i] }}
           position={[PAD_X[i], 0.025, PAD_Z]}
           visible={remaining[i]}
         >
