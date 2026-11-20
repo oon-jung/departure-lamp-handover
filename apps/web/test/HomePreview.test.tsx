@@ -1,0 +1,46 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, render, screen } from '@testing-library/react';
+
+vi.mock('next/dynamic', () => ({
+  default: () =>
+    function Scene(props: { overlay?: React.ReactNode }) {
+      return <div data-testid="scene">{props.overlay}</div>;
+    },
+}));
+vi.mock('@react-three/fiber', () => ({ Canvas: () => null, useFrame: () => {} }));
+
+import { HomePreview } from '@/features/home/components/HomePreview';
+import { useLampStore } from '@/store/useLampStore';
+
+beforeEach(() => {
+  cleanup();
+  localStorage.clear();
+  useLampStore.getState().resetConfig();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
+  vi.stubGlobal('requestAnimationFrame', (cb: (t: number) => void) =>
+    setTimeout(() => cb(performance.now()), 16),
+  );
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => clearTimeout(id));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe('HomePreview', () => {
+  it('renders the scene with the zoom link', () => {
+    render(<HomePreview />);
+    expect(screen.getByTestId('scene')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '미리보기 확대' }).getAttribute('href')).toBe('/simulate');
+  });
+
+  it('shows the MISSING caption while the keys alert plays', () => {
+    render(<HomePreview />);
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(screen.getByText('두고 가는 물건을 알려 주고 있어요.')).toBeTruthy();
+    expect(screen.getByText('램프를 연결하면 실제 상태를 확인할 수 있어요.')).toBeTruthy();
+  });
+});

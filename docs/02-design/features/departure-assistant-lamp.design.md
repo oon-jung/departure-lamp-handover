@@ -3,10 +3,10 @@
 > **Summary**: AI 채팅 → 설정 → 3D 시뮬레이션 → ESP32 램프를 관통하는 단일 설정 객체(LampConfig)와, 시뮬레이션·펌웨어가 공유하는 동작 규칙(BehaviorTimeline), 디바이스 상태 머신·통신 프로토콜·핀맵을 정의한다.
 >
 > **Project**: Personal Departure Assistant Lamp (Team 전류애)
-> **Version**: 0.4.0
+> **Version**: 0.5.0
 > **Author**: Claude (팀 기획 자료 기반)
-> **Date**: 2026-11-20
-> **Status**: Draft (0.4 개정: UI를 팀 Figma 와이어프레임에 맞춤, 팀 승인 대기)
+> **Date**: 2026-11-21
+> **Status**: Draft (0.5 개정: LLM 공급자 Claude 결정, 홈 미리보기·`/simulate` 1차 반영, 팀 승인 대기)
 > **UI 기준**: Figma `출발 도우미 램프 · Product UX / Prototype` — 대응표 [ui/figma-wireframe-map.md](../ui/figma-wireframe-map.md)
 > **Gap 분석**: [departure-assistant-lamp.analysis.md](../../03-analysis/departure-assistant-lamp.analysis.md) (Foundation 완료 시점, 전체 68 % / Foundation 범위 92 %)
 > **Planning Doc**: [departure-assistant-lamp.plan.md](../../01-plan/features/departure-assistant-lamp.plan.md)
@@ -300,7 +300,7 @@ Response (200):
 ```
 구현: 요청·응답 계약(위)과 도구 스키마는 공급자와 무관하게 고정한다. 시스템 프롬프트에 역할·제약(슬롯 3개, 모션 3종, 단위 ms, `oledLabel`은 ASCII), 도구 `propose_lamp_plan`의 입력 스키마는 `packages/lamp-schema/schema/lamp-plan-input.schema.json` — **calibration은 도구 스키마에 없다**(§3.1). 서버는 도구 입력을 zod로 검증 → `currentConfig.calibration ?? DEFAULT.calibration`과 병합(`mergePlanIntoConfig`) → 전체 LampConfig를 다시 검증해 반환. 검증 실패 시 에러를 모델에 돌려 1회 재시도; 그래도 실패면 `DEFAULT_CONFIG` + 안내 문구. 대화 언어는 §5.4의 결정을 따른다.
 
-**LLM 공급자 (2026-11-10 보류, §11.1 Q3)**: 0.2까지는 Claude Messages API(`@anthropic-ai/sdk`, `ANTHROPIC_API_KEY`)로 정해 두었으나, 팀 요청으로 **Claude API 연결은 잠시 멈춘다**. 공급자가 정해질 때까지 `/api/plan`은 현재의 스텁(`DEFAULT_CONFIG` 반환)을 유지하고, 공급자별 호출은 `src/lib/llm/<provider>.ts` 어댑터 하나로 격리한다(라우트·스토어·UI는 어댑터 교체로 영향 없음). 후보: Claude(도구 스키마 그대로 사용), OpenAI 계열(GPT-6.1, 같은 JSON Schema를 function calling에 사용). 결정 시 모델 ID·파라미터·키 이름을 이 절에 확정한다.
+**LLM 공급자 (2026-11-21 결정, §11.1 D5)**: Claude Messages API(`@anthropic-ai/sdk`), 기본 모델 `claude-opus-5-5`(`LLM_MODEL`로 변경), 어댑터 `src/lib/llm/claude.ts`. 도구 `propose_lamp_plan`(입력 스키마 = `lamp-plan-input.schema.json`, `tool_choice: auto`), `output_config.effort: medium`, 서버 측 폴백(`fallbacks: 'default'`). 거절(`stop_reason: refusal`)·도구 미호출은 config 없이 메시지만 돌려주고, 검증 실패는 파이프라인이 1회 재시도 후 `DEFAULT_CONFIG` 폴백. 키 미설정 시 502 + 폴백. `LLM_PROVIDER=stub`(기본)은 규칙 기반 스텁 유지.
 
 에러: `400` 입력 스키마 위반, `429` rate limit 초과(공개 모드), `502` 모델 호출 실패(폴백 config 포함), `500` 기타.
 
@@ -376,13 +376,13 @@ interface DeviceTransport {
 
 | 사이드바 | 라우트 | 내용 (Figma 로우파이 번호) |
 |----------|--------|-----------------------------|
-| 홈 | `/` | 가상 램프 미리보기(상단, 확대 버튼; Plan 3 전까지 정적 플레이스홀더) + "챙길 물건" 카드(저장된 우선순위 1~3, "준비 항목 변경" → `/customize/items`) + 하단 AI 채팅(대화가 쌓이면 전체 확장) (01, 01A, 01C, 01D) |
+| 홈 | `/` | 가상 램프 미리보기(상단, `LampScene`이 `ITEM_MISSING_KEYS`를 반복 재생, 확대 버튼 → `/simulate`) + "챙길 물건" 카드(저장된 우선순위 1~3, "준비 항목 변경" → `/customize/items`) + 하단 AI 채팅(대화가 쌓이면 전체 확장) (01, 01A, 01C, 01D) |
 | 대화창 | `/chat` | 좌 "설정 요청"(입력, 추천받기, 입력 예시, 직접 설정하기) / 우 "추천 설정"(안내 순서 · 움직임 · 재알림 요약, "이 설정 적용" = 저장) (02) |
 | 설정 | `/customize` | 허브: 준비할 물건 · 세부 설정 · 램프 연결 · AI 대화 설정 카드 + "전체 설정 확인" (03, 03A) |
 | | `/customize/items` | 물건 3개: 알림 받기 토글(`enabled`), 이름·받침판 수정(`label`, `oledLabel`, `switchIndex`), ↑↓ 버튼으로 안내 순서(`items` 순서). 취소 / 저장하고 설정 메인화면으로 (04) |
 | | `/customize/detail` | 탭 4개: 알림 동작(상황 3개 토글 + 움직임 스타일 부드럽게·기본·또렷하게) · 조명 · 속도와 반복 · 물건 방향. 취소 / 저장 (05 ×4) |
 | | `/customize/summary` | 전체 설정 확인(읽기 전용 요약, 각 절로 가는 수정 버튼) (03A) |
-| 미리보기 | `/simulate` | 가상 램프 + "상황 테스트" 버튼(접근 감지 · 열쇠 누락 · 열쇠 챙기기 · 모두 챙김 · 문 열림 경고 · 대기로 초기화) + 일시정지 · 확대 · 회전 + 설정 수정 / 설정 저장. 프리셋 시나리오 재생도 유지(Plan 3) (13, 13A) |
+| 미리보기 | `/simulate` | 가상 램프 + "상황 테스트" 버튼(접근 감지 · 열쇠 누락 · 열쇠 챙기기 · 모두 챙김 · 문 열림 경고 · 대기로 초기화) + 일시정지 · 확대 · 회전 + 설정 수정 / 설정 저장. 프리셋 시나리오 재생도 유지(Plan 3) (13, 13A) — Plan 3 1차 구현(프리미티브 모델) |
 | (설정 > 램프 연결) | `/apply` | 단계 UI: 1 램프 연결 → 2 기기 인식 → 3 설정 전송(전송 전 확인) → 4 전송 완료 → 5 센서·동작 점검(사람 감지 · 받침판 1~3 · 문 센서 · 현재 동작 + 동작 테스트 가리키기·끄덕이기·흔들기 + 시연 준비 arm). 라우트는 하나, 단계는 상태로 전환 (08~12) |
 | | `/login` | 소유자 안내 + 비밀번호 (하이파이 auth) |
 
@@ -405,14 +405,14 @@ Figma 04 Design System의 컴포넌트 15종(Button, Text Field, Dropdown, Slide
 |----------|------|------------------------|
 | `AppShell`, `Sidebar`, `TopBar` | `components/` | 사이드바 4항목 + 상단 바(제목, 연결 상태 배지, 소유자 배지). 모바일은 하단 탭 (Navigation Desktop/Mobile, Header Visitor/Owner, Status Indicator) |
 | `UnsavedChangesDialog` | `components/` | 미저장 이탈 시 "계속 수정 / 변경 버리기" (Modal Confirm) |
-| `HomePreview`, `ItemsCard` | `features/home/` | 홈 상단 미리보기(플레이스홀더 → Plan 3 `LampScene`), 챙길 물건 카드 |
+| `HomePreview`, `ItemsCard` | `features/home/` | 홈 상단 미리보기(`LampScene` 반복 재생 + 상태 캡션), 챙길 물건 카드 |
 | `ChatPanel`, `MessageList`, `PlanCard` | `features/chat/` | 설정 요청 입력 + 대화, 추천 설정 카드("이 설정 적용" = 저장, "직접 설정하기") |
 | `SettingsHub`, `SettingsSummary` | `features/customize/` | 허브 카드 4개, 전체 설정 확인 |
 | `ItemsPanel` | `features/customize/` | 물건 3행: 알림 토글, 이름·받침판 수정, ↑↓ 순서 (Item List, Toggle). 드래그 대신 버튼(접근성 핸드오프 11) |
 | `DetailTabs` → `AlertBehaviorTab`, `LightTab`, `SpeedRepeatTab`, `DirectionTab` | `features/customize/` | 알림 동작(상황 토글 = `motion` ↔ `'none'`, 움직임 스타일 = `intensity`), 조명(`led`, `idle.ledBrightness`, OLED 표시), 속도와 반복(`repeat`, `durationMs`, `timing.*`), 물건 방향(`calibration`, 연결 시 `setServo` 라이브) (Tabs, Slider) |
 | `SaveBar`, `ConfigIssues` | `features/customize/` | 취소 / 저장 버튼, 스키마 위반 안내 |
-| `LampScene`, `LampModel` | `features/simulate/` | R3F. 1차는 프리미티브(베이스 원기둥·하박·상박·헤드 원뿔), 2차는 Blender glTF(§5.6). 받침판 3칸 + remaining 물건 + 문 |
-| `ScenarioButtons`, `TimelinePlayer` | `features/simulate/` | 상황 테스트 버튼 6개(이벤트 즉시 주입) + 프리셋 재생, 일시정지 · 확대 · 회전 (Simulation Controls) |
+| `LampScene`, `LampModel` | `features/simulate/` | R3F. 1차는 프리미티브(베이스 원기둥·하박·상박·헤드 원뿔), 2차는 Blender glTF(§5.6). 받침판 3칸 + remaining 물건 + 문 1차 완료(프리미티브, WebGL 폴백) |
+| `ScenarioButtons`, `ScenarioPicker`, `PlayerControls`, `SimulatePanel` | `features/simulate/` | 상황 테스트 버튼 6개(이벤트 즉시 주입) + 프리셋 재생, 일시정지 · 확대 · 회전 (Simulation Controls) |
 | `OwnerGate`, `LoginForm` | `features/auth/` | `/apply` 보호 안내, 소유자 로그인 (§4.4) |
 | `ApplySteps`, `DeviceConnection`, `SensorCheck`, `DeviceStatus` | `features/apply/` | 단계 1~5, 연결 상태(Device Connection 4상태), 센서 스냅샷 + 동작 테스트 + arm, 이벤트 로그 |
 
@@ -606,12 +606,13 @@ firmware/lamp-esp32/
 | D2 | 2026-11-10 | **진동은 완전한 사이클 단위로 자른다.** nodding/shaking은 `min(repeat, floor(durationMs / cycleMs))`회만 재생해 사이클 중간에서 튀지 않는다. 한 사이클도 안 들어가면 사이클 길이를 `durationMs`로 줄인 1회를 재생한다. | §3.3 "반복 수가 durationMs를 초과하면 잘린다"의 해석. 엔진 `wholeCycles()`, vectors README 규칙 2 |
 | D3 🟦 | 2026-11-10 (제안, 팀 확인 필요) | **선점 시 자세 연속.** 새 알림(MISSING→DOOR_WARNING, MISSING→ALL_READY, D4의 재알림)이 재생 중 모션을 끊을 때, 새 모션의 400 ms gaze 이동은 **선점 틱의 자세·LED에서** 시작한다. 어떤 전이에서도 한 틱에 각도가 뛰지 않는다. 현재 엔진은 rest에서 시작해 tilt가 20 ms에 20° 뛴다(`DOOR_OPEN_WARNING__pointing` 3980→4000). `buildMotion(from: Pose)`로 고치고 벡터를 재생성하며 `timeline.test.ts`의 점프 기대값을 바꾼다. | §1.2 "불연속 금지", gap 분석 C17·3.1 🔴. 실물 서보 충격 방지 |
 | D4 🟦 | 2026-11-10 (제안, 팀 확인 필요) | **부분 집음 시 gaze 갱신.** MISSING 중 집어 간 물건이 현재 gaze 대상이면 그 틱에 새 알림을 시작한다(남은 1순위를 향해 missingItem 동작 처음부터, D3로 자세 연속, 재알림 타이머 리셋). gaze 대상이 아니면 OLED만 갱신. 둘 다 `evt:state`(MISSING, 새 remaining)를 다시 낸다. 시나리오 `PARTIAL_PICKUP_DURING_ALERT` 추가. | §3.4 "gaze 대상을 갱신"의 구체화. gap 분석 S8 ❌ |
+| D5 | 2026-11-21 | **LLM 공급자 = Claude.** 모델 `claude-opus-5-5`, 도구 호출, 서버 측 폴백. 키는 서버 전용. | §4.1, `apps/web/src/lib/llm/claude.ts` |
 
 **미결 (팀 결정 필요)**
 
 - Q1. DOOR_WARNING 재생 중 남은 물건을 모두 집으면(remaining → 0) ALL_READY로 가는가, 경고를 끝까지 재생하고 IDLE로 가는가? 현재 엔진은 후자(§3.4 "1회는 끝까지 재생").
 - Q2. 부팅할 때 문이 이미 열려 있거나 물건이 받침판에 있으면 어떻게 하는가? 현재 엔진은 PIR·문 입력의 이전 값을 `false`로 시작하므로, 부팅 시 이미 열린 문은 첫 틱에 상승 에지로 처리되어 물건이 남아 있으면 바로 DOOR_WARNING이 된다(이미 HIGH인 PIR도 같은 방식으로 CHECKING). 펌웨어(Plan 4)에서 의도된 동작인지 결정해 엔진에 반영한다.
-- Q3. `/api/plan`의 LLM 공급자. Claude API 연결은 2026-11-10 팀 요청으로 보류. Claude / OpenAI(GPT-6.1) / 기타 중 결정 전까지 스텁 유지, 어댑터 경계는 §4.1.
+- Q3. ~~LLM 공급자~~ → D5로 결정(2026-11-21).
 - Q4. 소유자 인증 방식 A(비밀번호 하나) vs B(Google 로그인, 팀원 여러 명). 0.3은 A로 진행.
 - Q5. 배포처. Vercel(권장, Next.js 기본) vs 팀 서버. QR 주소와 OAuth(B 선택 시) 도메인이 여기에 묶인다.
 
@@ -633,7 +634,7 @@ firmware/lamp-esp32/
 1. [x] `packages/lamp-schema`: zod 스키마, DEFAULT_CONFIG, JSON Schema 생성, 시나리오 프리셋, 테스트 벡터 (Foundation, 2026-11-10 master 병합)
 2. [x] `packages/behavior-engine`: 프리미티브 3종 + `buildTimeline()` + 벡터 테스트 (Foundation)
 3. [x] `firmware`: 스캐폴딩, SerialProtocol + ConfigStore(ping/setConfig/getConfig), native 테스트 22건 (Foundation)
-4. [~] `apps/web`: 스캐폴딩·store·4 라우트 셸·`/api/plan` 스텁까지 완료 (Foundation). Plan 2(`docs/superpowers/plans/2026-11-11-lamp-web.md`): 사이드바 셸 · 홈 · `/chat` · `/customize` 3화면 · 소유자 로그인 · `DeviceTransport` · `/apply` 5단계. Plan 3: `/simulate`와 홈 미리보기(R3F, §5.6)
+4. [~] `apps/web`: 스캐폴딩·store·4 라우트 셸·`/api/plan` 스텁까지 완료 (Foundation). Plan 2(`docs/superpowers/plans/2026-11-11-lamp-web.md`): 사이드바 셸 · 홈 · `/chat` · `/customize` 3화면 · 소유자 로그인 · `DeviceTransport` · `/apply` 5단계. Plan 3: `/simulate`와 홈 미리보기(R3F, §5.6). Plan 3 1차(`/simulate` + 홈 `LampScene`, 프리미티브) 완료 2026-11-21; glb 교체는 9번.
 5. [x] 엔진 수정 D3·D4 + 벡터 재생성 (gap round 1, 2026-11-11 master 병합)
 6. [ ] 공개 모드: 배포(Q5), QR (로그인·`/apply` 보호·rate limit은 Plan 2)
 7. [ ] `firmware`: Sensors(mock 모드 우선) → StateMachine → MotionPlayer → Actuators(부품 도착 후)
@@ -648,5 +649,6 @@ firmware/lamp-esp32/
 |---------|------|---------|--------|
 | 0.1 | 2026-11-09 | 초안 | Claude |
 | 0.2 | 2026-11-10 | §11 라우트를 실제 구조로, §3.4 MISSING 재알림 사이 rest 복귀로 정정, §11.1 결정 D1·D2와 미결 Q1·Q2 추가 | Claude |
+| 0.5 | 2026-11-21 | §4.1 LLM 공급자 결정(Claude, D5), §5.1·§5.2 홈 미리보기와 `/simulate` 1차 반영, §13 갱신 | Claude |
 | 0.4 | 2026-11-20 | **UI를 팀 Figma 와이어프레임에 맞춤** (대응표 `docs/02-design/ui/figma-wireframe-map.md`): §5.1 7단계 스테퍼 → 사이드바 4공간(홈 · 대화창 · 설정 · 미리보기) + `/customize` 하위 3화면 + `/apply` 5단계, 저장 모델 draft/config 분리와 미저장 이탈 확인, 홈에 미리보기 · 챙길 물건 · 채팅. §5.2 컴포넌트 표를 Figma 디자인 시스템 15종에 대응. §5.3 라벤더 → Figma 토큰(accent `#3E6455`, bg `#F7F6F2` 등), Pretendard `next/font`. §4.2 `getSensors` 명령 · `evt:sensors` 이벤트 추가(센서 점검 화면). §4.4 배지 위치, `middleware.ts` → `src/proxy.ts`. §11 · §13 갱신. 스키마(§3)는 변경 없음: 상황 토글 OFF = `motion: 'none'`, 움직임 스타일 = `intensity` | Claude |
 | 0.3 | 2026-11-10 | **범위 변경**: §1.3 공개 체험 모드 + 소유자 전용 실물 전송, §4.4 소유자 인증, §9 공개 모드 보안. **LLM 공급자 보류**(§4.1, Q3): Claude API 연결 중단, 어댑터 경계 정의. §5.6 Blender→glTF→R3F 파이프라인(Unity·Unreal 불채택), §5.1 챗 안 미리보기, §5.3 UX/UI는 Codex 워커 분담. gap 분석 역갱신: §3.1 길이·범위·20 ms 배수, §3.2 프리셋 표(endMs, `PRESENCE_TIMEOUT_MID_MOTION`, `PARTIAL_PICKUP_DURING_ALERT`), §3.3 파형·return ease·OLED·벡터 형식, §3.4 재알림 `max` 규칙·부분 집음, §4.2 `persisted`·공통 응답, §7 native·fixtures·버전 고정, §8·§10·§11·§12·§13 갱신. §11.1 결정 D3(선점 자세 연속)·D4(부분 집음 gaze 갱신) 제안, Q3~Q5 추가 | Claude |

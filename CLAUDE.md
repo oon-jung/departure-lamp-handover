@@ -66,7 +66,7 @@ FULL=1 tools/check.sh # 위에 pio run -e esp32dev(ESP32 컴파일) 추가
 - 시간 단위는 항상 `Ms` 접미사, 각도는 `Deg` 접미사 또는 주석.
 - C++: `PascalCase` 클래스, `camelCase` 함수, 멤버는 `trailing_`.
 - UI 카피와 채팅은 한국어. OLED 문자열(`oledLabel`)은 ASCII만 쓴다 (Adafruit_SSD1306 기본 폰트).
-- 환경변수: `LLM_PROVIDER`(기본 `stub`), `OWNER_PASSWORD_HASH`, `AUTH_COOKIE_SECRET`(32자 이상), `PLAN_DAILY_CAP`, `NEXT_PUBLIC_DEFAULT_TRANSPORT=serial|mock`(http는 Stretch), `NODE_ENV`. LLM 키는 서버 전용이며 `ANTHROPIC_API_KEY`/`OPENAI_API_KEY`는 Q3 결정 후 사용한다.
+- 환경변수: `LLM_PROVIDER`(기본 `stub`), `OWNER_PASSWORD_HASH`, `AUTH_COOKIE_SECRET`(32자 이상), `PLAN_DAILY_CAP`, `NEXT_PUBLIC_DEFAULT_TRANSPORT=serial|mock`(http는 Stretch), `NODE_ENV`. LLM 키는 서버 전용이다. `LLM_PROVIDER=claude`일 때 `ANTHROPIC_API_KEY`와 선택적 `LLM_MODEL`(기본 `claude-opus-5-5`)을 읽는다. `OPENAI_API_KEY`는 읽지 않는다.
 
 ## TDD
 
@@ -84,8 +84,8 @@ FULL=1 tools/check.sh # 위에 pio run -e esp32dev(ESP32 컴파일) 추가
 |---------|------|------|
 | `departure-assistant-lamp` | do | `docs/01-plan/features/`, `docs/02-design/features/` |
 | `foundation` | do | `docs/superpowers/plans/2026-11-09-lamp-foundation.md` |
-| `web-app` | do | `docs/superpowers/plans/2026-11-11-lamp-web.md` |
-| `simulation` | plan | (착수 시 후속 계획 작성) |
+| `web-app` | do | `docs/superpowers/plans/2026-11-11-lamp-web.md`, `docs/superpowers/plans/2026-11-21-lamp-sim-claude.md` |
+| `simulation` | do | `docs/superpowers/plans/2026-11-21-lamp-sim-claude.md` |
 | `firmware` | plan | (착수 시 후속 계획 작성), `foundation`에 의존 |
 
 각 트랙 마일스톤이 끝날 때마다 `/pdca analyze <feature>`를 실행한다.
