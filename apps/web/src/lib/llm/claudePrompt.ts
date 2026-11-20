@@ -10,13 +10,15 @@ const SCHEMA_FILE = 'lamp-plan-input.schema.json';
 type Json = Record<string, unknown>;
 
 function readSchemaFile(): Json {
-  const candidates = [path.resolve(process.cwd(), '..', '..', 'packages/lamp-schema/schema', SCHEMA_FILE)];
+  const candidates: string[] = [];
+  // Primary: the exported subpath, anchored on this module (not cwd).
   try {
-    const pkg = createRequire(path.join(process.cwd(), 'noop.js')).resolve('@lamp/schema/package.json');
-    candidates.push(path.join(path.dirname(pkg), 'schema', SCHEMA_FILE));
+    candidates.push(createRequire(import.meta.url).resolve(`@lamp/schema/schema/${SCHEMA_FILE}`));
   } catch {
-    // package not resolvable; rely on the monorepo path
+    // not resolvable from here; fall through
   }
+  // Secondary: monorepo layout relative to apps/web.
+  candidates.push(path.resolve(process.cwd(), '..', '..', 'packages/lamp-schema/schema', SCHEMA_FILE));
   for (const file of candidates) {
     if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8')) as Json;
   }
@@ -71,9 +73,15 @@ export const SYSTEM_PROMPT = `당신은 "출발 도우미 램프"의 설정 도�
 - repeat는 1~5, motion은 pointing, nodding, shaking, none 중 하나, intensity는 low, medium, high 중 하나입니다.
 - calibration(보정값)은 다루지 않습니다. 사용자가 설정 화면에서 직접 조정합니다.`;
 
-export const PLAN_TOOL: Anthropic.Beta.Messages.BetaTool = {
-  name: PLAN_TOOL_NAME,
-  description:
-    '출발 도우미 램프의 전체 설정(물건 목록, 상황별 동작, 타이밍, 대기 동작)을 제안합니다. 사용자가 설정 변경 의도를 밝혔을 때 호출합니다.',
-  input_schema: loadPlanToolSchema() as Anthropic.Beta.Messages.BetaTool['input_schema'],
-};
+let cachedTool: Anthropic.Beta.Messages.BetaTool | null = null;
+
+/** Built lazily so importing this module never reads the schema file. */
+export function getPlanTool(): Anthropic.Beta.Messages.BetaTool {
+  cachedTool ??= {
+    name: PLAN_TOOL_NAME,
+    description:
+      '출발 도우미 램프의 전체 설정(물건 목록, 상황별 동작, 타이밍, 대기 동작)을 제안합니다. 사용자가 설정 변경 의도를 밝혔을 때 호출합니다.',
+    input_schema: loadPlanToolSchema() as Anthropic.Beta.Messages.BetaTool['input_schema'],
+  };
+  return cachedTool;
+}

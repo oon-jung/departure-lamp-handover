@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { DEFAULT_CONFIG } from '@lamp/schema';
-import { PLAN_TOOL, PLAN_TOOL_NAME, SYSTEM_PROMPT } from './claudePrompt';
+import { getPlanTool, PLAN_TOOL_NAME, SYSTEM_PROMPT } from './claudePrompt';
 import {
   ProviderNotConfiguredError,
   type PlanProvider,
@@ -73,7 +73,7 @@ export function createClaudeProvider(options: ClaudeProviderOptions = {}): PlanP
         model,
         max_tokens: 8000,
         system: [{ type: 'text', text: SYSTEM_PROMPT }],
-        tools: [PLAN_TOOL],
+        tools: [getPlanTool()],
         tool_choice: { type: 'auto' },
         output_config: { effort: 'medium' },
         betas: ['server-side-fallback-2026-07-01'],

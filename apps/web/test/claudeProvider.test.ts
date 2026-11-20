@@ -96,15 +96,36 @@ describe('claude provider', () => {
     expect(() => createClaudeProvider({ env: { LLM_PROVIDER: 'claude' } })).toThrow(ProviderNotConfiguredError);
   });
 
-  it('does not include the key in thrown errors', async () => {
+  it('propagates SDK errors unchanged', async () => {
     const create = vi.fn().mockRejectedValue(new Error('boom sk-test'));
     const provider = createClaudeProvider({ client: { beta: { messages: { create } } }, env });
     await expect(provider.propose({ messages: [{ role: 'user', content: 'x' }], currentConfig: null })).rejects.toThrow();
     // the adapter re-throws the SDK error as-is; the route logs only err.name (existing behavior)
   });
 
-  it('getProvider picks claude and honors LLM_MODEL', async () => {
-    const p = getProvider({ ...env, LLM_MODEL: 'claude-sonnet-5-5' });
-    expect(p.id).toBe('claude');
+  it('LLM_MODEL overrides the default model and an explicit model option wins', async () => {
+    const a = client(toolUseResponse(planFromDefault));
+    await createClaudeProvider({ client: a.client, env: { ...env, LLM_MODEL: 'claude-sonnet-5-5' } }).propose({ messages: [{ role: 'user', content: 'x' }], currentConfig: null });
+    expect(a.create.mock.calls[0][0].model).toBe('claude-sonnet-5-5');
+    const b = client(toolUseResponse(planFromDefault));
+    await createClaudeProvider({ client: b.client, model: 'claude-haiku-5', env: { ...env, LLM_MODEL: 'claude-sonnet-5-5' } }).propose({ messages: [{ role: 'user', content: 'x' }], currentConfig: null });
+    expect(b.create.mock.calls[0][0].model).toBe('claude-haiku-5');
+  });
+
+  it('getProvider picks claude', () => {
+    expect(getProvider(env).id).toBe('claude');
+  });
+
+  it('loads the tool schema without the cwd-relative path, and stub never reads it', async () => {
+    vi.resetModules();
+    const spy = vi.spyOn(process, 'cwd').mockReturnValue('/nonexistent');
+    try {
+      const mod = await import('@/lib/llm/claudePrompt');
+      expect(mod.loadPlanToolSchema().type).toBe('object');
+      const llm = await import('@/lib/llm');
+      expect(llm.getProvider({ LLM_PROVIDER: 'stub' }).id).toBe('stub');
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
