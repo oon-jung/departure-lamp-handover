@@ -3,10 +3,10 @@
 > **Summary**: AI 채팅 → 설정 → 3D 시뮬레이션 → ESP32 램프를 관통하는 단일 설정 객체(LampConfig)와, 시뮬레이션·펌웨어가 공유하는 동작 규칙(BehaviorTimeline), 디바이스 상태 머신·통신 프로토콜·핀맵을 정의한다.
 >
 > **Project**: Personal Departure Assistant Lamp (Team 전류애)
-> **Version**: 0.5.0
+> **Version**: 0.6.0
 > **Author**: Claude (팀 기획 자료 기반)
 > **Date**: 2026-11-21
-> **Status**: Draft (0.5 개정: LLM 공급자 Claude 결정, 홈 미리보기·`/simulate` 1차 반영, 팀 승인 대기)
+> **Status**: Draft (0.6 개정: 무료 LLM 공급자 Gemini·Ollama 추가(D6), 팀 승인 대기)
 > **UI 기준**: Figma `출발 도우미 램프 · Product UX / Prototype` — 대응표 [ui/figma-wireframe-map.md](../ui/figma-wireframe-map.md)
 > **Gap 분석**: [departure-assistant-lamp.analysis.md](../../03-analysis/departure-assistant-lamp.analysis.md) (Foundation 완료 시점, 전체 68 % / Foundation 범위 92 %)
 > **Planning Doc**: [departure-assistant-lamp.plan.md](../../01-plan/features/departure-assistant-lamp.plan.md)
@@ -301,6 +301,8 @@ Response (200):
 구현: 요청·응답 계약(위)과 도구 스키마는 공급자와 무관하게 고정한다. 시스템 프롬프트에 역할·제약(슬롯 3개, 모션 3종, 단위 ms, `oledLabel`은 ASCII), 도구 `propose_lamp_plan`의 입력 스키마는 `packages/lamp-schema/schema/lamp-plan-input.schema.json` — **calibration은 도구 스키마에 없다**(§3.1). 서버는 도구 입력을 zod로 검증 → `currentConfig.calibration ?? DEFAULT.calibration`과 병합(`mergePlanIntoConfig`) → 전체 LampConfig를 다시 검증해 반환. 검증 실패 시 에러를 모델에 돌려 1회 재시도; 그래도 실패면 `DEFAULT_CONFIG` + 안내 문구. 대화 언어는 §5.4의 결정을 따른다.
 
 **LLM 공급자 (2026-11-21 결정, §11.1 D5)**: Claude Messages API(`@anthropic-ai/sdk`), 기본 모델 `claude-opus-5-5`(`LLM_MODEL`로 변경), 어댑터 `src/lib/llm/claude.ts`. 도구 `propose_lamp_plan`(입력 스키마 = `lamp-plan-input.schema.json`, `tool_choice: auto`), `output_config.effort: medium`, 서버 측 폴백(`fallbacks: 'default'`). 거절(`stop_reason: refusal`)·도구 미호출은 config 없이 메시지만 돌려주고, 검증 실패는 파이프라인이 1회 재시도 후 `DEFAULT_CONFIG` 폴백. 키 미설정 시 502 + 폴백. `LLM_PROVIDER=stub`(기본)은 규칙 기반 스텁 유지.
+
+**무료 대안(2026-11-21, D6)**: OpenAI 호환 어댑터 `src/lib/llm/openaiCompat.ts`로 Gemini(`gemini-3.1-flash-lite`, 예비 `gemini-3-flash-preview`, 429/5xx 시 전환)와 Ollama(`qwen3:8b`, 로컬 전용, `<think>` 제거)를 지원한다. 요청·응답 계약과 도구 스키마는 동일.
 
 에러: `400` 입력 스키마 위반, `429` rate limit 초과(공개 모드), `502` 모델 호출 실패(폴백 config 포함), `500` 기타.
 
@@ -607,6 +609,7 @@ firmware/lamp-esp32/
 | D3 🟦 | 2026-11-10 (제안, 팀 확인 필요) | **선점 시 자세 연속.** 새 알림(MISSING→DOOR_WARNING, MISSING→ALL_READY, D4의 재알림)이 재생 중 모션을 끊을 때, 새 모션의 400 ms gaze 이동은 **선점 틱의 자세·LED에서** 시작한다. 어떤 전이에서도 한 틱에 각도가 뛰지 않는다. 현재 엔진은 rest에서 시작해 tilt가 20 ms에 20° 뛴다(`DOOR_OPEN_WARNING__pointing` 3980→4000). `buildMotion(from: Pose)`로 고치고 벡터를 재생성하며 `timeline.test.ts`의 점프 기대값을 바꾼다. | §1.2 "불연속 금지", gap 분석 C17·3.1 🔴. 실물 서보 충격 방지 |
 | D4 🟦 | 2026-11-10 (제안, 팀 확인 필요) | **부분 집음 시 gaze 갱신.** MISSING 중 집어 간 물건이 현재 gaze 대상이면 그 틱에 새 알림을 시작한다(남은 1순위를 향해 missingItem 동작 처음부터, D3로 자세 연속, 재알림 타이머 리셋). gaze 대상이 아니면 OLED만 갱신. 둘 다 `evt:state`(MISSING, 새 remaining)를 다시 낸다. 시나리오 `PARTIAL_PICKUP_DURING_ALERT` 추가. | §3.4 "gaze 대상을 갱신"의 구체화. gap 분석 S8 ❌ |
 | D5 | 2026-11-21 | **LLM 공급자 = Claude.** 모델 `claude-opus-5-5`, 도구 호출, 서버 측 폴백. 키는 서버 전용. | §4.1, `apps/web/src/lib/llm/claude.ts` |
+| D6 | 2026-11-21 | **무료 LLM 공급자 = Gemini · Ollama.** OpenAI 호환 Chat Completions 어댑터 하나로 지원한다. Gemini 기본 모델 `gemini-3.1-flash-lite`, 429/5xx 시 `gemini-3-flash-preview`로 1회 전환, 키(`GEMINI_API_KEY`)는 서버 전용. Ollama 기본 모델 `qwen3:8b`, 로컬 전용(배포 불가), `<think>` 태그 제거. `LLM_MODEL`은 공통. | §4.1, `apps/web/src/lib/llm/openaiCompat.ts`, `index.ts` |
 
 **미결 (팀 결정 필요)**
 
@@ -624,7 +627,7 @@ firmware/lamp-esp32/
 - 시간 단위는 항상 `Ms` 접미사, 각도는 `Deg` 접미사 또는 주석.
 - C++: `PascalCase` 클래스, `camelCase` 함수, 멤버 `m_` 접두 없이 `trailing_`. 20 ms 틱 안에서 블로킹 `delay()` 금지.
 - 커밋: Conventional Commits (`feat(fw): ...`, `feat(web): ...`, `feat(schema): ...`).
-- 환경변수: `LLM_PROVIDER`(기본 `stub`, `claude`), `ANTHROPIC_API_KEY`(claude일 때 필수, 서버 전용), `LLM_MODEL`(선택, 기본 `claude-opus-5-5`), `OWNER_PASSWORD_HASH`, `AUTH_COOKIE_SECRET`(32자 이상), `PLAN_DAILY_CAP`(기본 2000), `NEXT_PUBLIC_DEFAULT_TRANSPORT=serial|mock`(http는 Stretch). `OPENAI_API_KEY`는 읽지 않는다(D5). `NEXT_PUBLIC_` 접두는 전송 기본값에만 쓴다.
+- 환경변수: `LLM_PROVIDER`(기본 `stub`, `claude`, `gemini`, `ollama`), `ANTHROPIC_API_KEY`(claude일 때 필수, 서버 전용), `GEMINI_API_KEY`(gemini일 때 필수, 서버 전용), `OLLAMA_BASE_URL`(기본 `http://localhost:11434/v1`), `LLM_MODEL`(선택, 모든 공급자 공통, claude 기본 `claude-opus-5-5`), `OWNER_PASSWORD_HASH`, `AUTH_COOKIE_SECRET`(32자 이상), `PLAN_DAILY_CAP`(기본 2000), `NEXT_PUBLIC_DEFAULT_TRANSPORT=serial|mock`(http는 Stretch). `OPENAI_API_KEY`는 읽지 않는다(D5). `NEXT_PUBLIC_` 접두는 전송 기본값에만 쓴다.
 - Prettier는 `tools/check.sh`와 CI에서 `prettier --check`로 강제한다(gap 분석 K4).
 
 ---
@@ -649,6 +652,7 @@ firmware/lamp-esp32/
 |---------|------|---------|--------|
 | 0.1 | 2026-11-09 | 초안 | Claude |
 | 0.2 | 2026-11-10 | §11 라우트를 실제 구조로, §3.4 MISSING 재알림 사이 rest 복귀로 정정, §11.1 결정 D1·D2와 미결 Q1·Q2 추가 | Claude |
+| 0.6 | 2026-11-21 | §4.1 무료 공급자 D6(Gemini·Ollama), §11.1·§12 갱신 | Claude |
 | 0.5 | 2026-11-21 | §4.1 LLM 공급자 결정(Claude, D5), §5.1·§5.2 홈 미리보기와 `/simulate` 1차 반영, §13 갱신 | Claude |
 | 0.4 | 2026-11-20 | **UI를 팀 Figma 와이어프레임에 맞춤** (대응표 `docs/02-design/ui/figma-wireframe-map.md`): §5.1 7단계 스테퍼 → 사이드바 4공간(홈 · 대화창 · 설정 · 미리보기) + `/customize` 하위 3화면 + `/apply` 5단계, 저장 모델 draft/config 분리와 미저장 이탈 확인, 홈에 미리보기 · 챙길 물건 · 채팅. §5.2 컴포넌트 표를 Figma 디자인 시스템 15종에 대응. §5.3 라벤더 → Figma 토큰(accent `#3E6455`, bg `#F7F6F2` 등), Pretendard `next/font`. §4.2 `getSensors` 명령 · `evt:sensors` 이벤트 추가(센서 점검 화면). §4.4 배지 위치, `middleware.ts` → `src/proxy.ts`. §11 · §13 갱신. 스키마(§3)는 변경 없음: 상황 토글 OFF = `motion: 'none'`, 움직임 스타일 = `intensity` | Claude |
 | 0.3 | 2026-11-10 | **범위 변경**: §1.3 공개 체험 모드 + 소유자 전용 실물 전송, §4.4 소유자 인증, §9 공개 모드 보안. **LLM 공급자 보류**(§4.1, Q3): Claude API 연결 중단, 어댑터 경계 정의. §5.6 Blender→glTF→R3F 파이프라인(Unity·Unreal 불채택), §5.1 챗 안 미리보기, §5.3 UX/UI는 Codex 워커 분담. gap 분석 역갱신: §3.1 길이·범위·20 ms 배수, §3.2 프리셋 표(endMs, `PRESENCE_TIMEOUT_MID_MOTION`, `PARTIAL_PICKUP_DURING_ALERT`), §3.3 파형·return ease·OLED·벡터 형식, §3.4 재알림 `max` 규칙·부분 집음, §4.2 `persisted`·공통 응답, §7 native·fixtures·버전 고정, §8·§10·§11·§12·§13 갱신. §11.1 결정 D3(선점 자세 연속)·D4(부분 집음 gaze 갱신) 제안, Q3~Q5 추가 | Claude |

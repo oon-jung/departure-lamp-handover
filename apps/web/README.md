@@ -1,6 +1,6 @@
 # 출발 도우미 램프 웹
 
-자연어로 램프 설정을 제안받고, 설정을 편집·저장한 뒤 소유자가 USB로 램프에 적용하는 Next.js 앱이다. LLM은 기본 `stub`이며 `LLM_PROVIDER=claude`로 Claude를 쓸 수 있다(`openai`는 미구현으로 `/api/plan`이 502를 반환한다). `/simulate`는 3D 가상 램프로 동작을 확인하는 화면이다.
+자연어로 램프 설정을 제안받고, 설정을 편집·저장한 뒤 소유자가 USB로 램프에 적용하는 Next.js 앱이다. LLM은 기본 `stub`이며 `LLM_PROVIDER=claude|gemini|ollama`로 Claude, Gemini(무료 등급), 로컬 Ollama를 쓸 수 있다(`openai`는 미구현으로 `/api/plan`이 502를 반환한다). `/simulate`는 3D 가상 램프로 동작을 확인하는 화면이다.
 
 ## 로컬 실행
 
@@ -25,9 +25,11 @@ pnpm --filter web dev
 
 | 변수 | 설정 |
 |------|------|
-| `LLM_PROVIDER` | 기본 `stub`; `claude`로 Claude 연결 |
+| `LLM_PROVIDER` | `stub`(기본) · `claude` · `gemini` · `ollama` |
 | `ANTHROPIC_API_KEY` | `LLM_PROVIDER=claude`일 때 필수, 서버 전용, 로그·응답에 싣지 않음 |
-| `LLM_MODEL` | 기본 `claude-opus-5-5` |
+| `GEMINI_API_KEY` | `LLM_PROVIDER=gemini`일 때 필수, 서버 전용, 로그·응답에 싣지 않음 |
+| `OLLAMA_BASE_URL` | `LLM_PROVIDER=ollama`일 때 사용, 기본 `http://localhost:11434/v1` |
+| `LLM_MODEL` | 모든 공급자 공통 모델 덮어쓰기. 기본: claude `claude-opus-5-5`, gemini `gemini-3.1-flash-lite`, ollama `qwen3:8b` |
 | `OWNER_PASSWORD_HASH` | 소유자 비밀번호의 bcrypt 해시 |
 | `AUTH_COOKIE_SECRET` | 32자 이상의 무작위 문자열 |
 | `PLAN_DAILY_CAP` | `/api/plan` 인스턴스 전체 일일 상한, 기본 `2000` |
@@ -52,6 +54,25 @@ OWNER_PASSWORD_HASH=\$2b\$10\$...
 
 `apps/web/.env.local`에 `LLM_PROVIDER=claude`와 `ANTHROPIC_API_KEY=...`를 넣고 개발 서버를 재시작한다. 공개 모드에서는 요청 제한(아래 "요청 제한")과 토큰 비용에 주의한다. 키가 없으면 로그인 503이 아니라 `/api/plan`이 502와 기본 설정 폴백을 돌려준다.
 
+## 무료 공급자 (Gemini · Ollama)
+
+둘 다 OpenAI 호환 어댑터(`src/lib/llm/openaiCompat.ts`)를 쓰며 요청·응답 계약과 도구 스키마는 Claude와 같다. 모델 변경은 공통 `LLM_MODEL`로 한다.
+
+**Gemini**: https://aistudio.google.com 에서 API 키를 발급한다(카드 불필요). 무료 등급은 분당·일일 요청 제한이 있고 입력이 학습에 쓰일 수 있으니 민감한 내용을 넣지 않는다. `apps/web/.env.local`에 아래를 넣고 개발 서버를 재시작한다. 기본 모델은 `gemini-3.1-flash-lite`이며 429·503 같은 일시 오류 시 예비 모델 `gemini-3-flash-preview`로 1회 전환한다(`LLM_MODEL`을 지정하면 전환하지 않는다).
+
+```dotenv
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=...
+```
+
+**Ollama**: 로컬 PC에서만 쓴다(배포 불가). 설치와 모델 받기 후 `LLM_PROVIDER=ollama`로 설정한다. 기본 모델은 `qwen3:8b`다. 첫 응답은 모델 로드로 10~20초 걸릴 수 있다. 모델이 내는 `<think>` 태그는 어댑터가 제거한다.
+
+```bash
+brew install ollama
+ollama serve
+ollama pull qwen3:8b
+```
+
 ## 가상 미리보기
 
 `/simulate`는 "상황 테스트" 버튼 6개(접근 감지 · 열쇠 누락 · 열쇠 챙기기 · 모두 챙김 · 문 열림 경고 · 대기로 초기화)로 이벤트를 주입하고, 프리셋 시나리오 7개를 재생한다. 일시정지·확대·회전을 지원하며 설정 수정과 설정 저장으로 이어진다. 홈 상단 미리보기는 "열쇠 두고 가기"를 반복 재생한다. WebGL이 없는 기기는 텍스트 폴백을 보여 준다. 모델 교체는 설계서 §5.6의 `public/models/lamp.glb`(2차)로 한다.
@@ -68,7 +89,7 @@ OWNER_PASSWORD_HASH=\$2b\$10\$...
 
 1. 저장소를 Vercel 프로젝트로 연결하고 모노레포의 `apps/web`을 앱 루트로 선택한다. 공유 패키지를 포함하도록 루트 밖 소스 접근을 허용하고, 저장소 루트 기준 `pnpm install --frozen-lockfile`과 `pnpm build`가 실행되도록 구성한다.
 2. 서버 환경변수 4개 `LLM_PROVIDER=stub`, `OWNER_PASSWORD_HASH`, `AUTH_COOKIE_SECRET`, `PLAN_DAILY_CAP=2000`을 등록한다. Vercel 값 입력란에는 해시 자체를 넣는다. USB 없이 시연할 때는 별도로 `NEXT_PUBLIC_DEFAULT_TRANSPORT=mock`을 빌드 전에 설정한다. 기본 전송은 `serial`이다.
-3. 배포 후 공개 화면과 소유자 로그인·`/apply`를 확인한다. 공개 배포는 HTTPS에서 제공한다. 환경변수를 바꾸면 다시 배포한다.
+3. 배포 후 공개 화면과 소유자 로그인·`/apply`를 확인한다. 공개 배포는 HTTPS에서 제공한다. Ollama는 로컬 전용이므로 Vercel에서 LLM을 쓰려면 `gemini` 또는 `claude`를 선택한다. 환경변수를 바꾸면 다시 배포한다.
 4. 배포 주소를 아무 QR 생성기에 넣어 QR을 만든다. QR로 접속해도 실제 USB 적용에는 Chrome/Edge 데스크톱이 필요하다.
 
 ## 검증
