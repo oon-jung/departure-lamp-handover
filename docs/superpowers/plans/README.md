@@ -6,6 +6,7 @@
 | Gap Round 1 — 엔진 D3·D4 + 펌웨어 계약 정합 | [2026-11-10-gap-round1-engine-d3-d4.md](2026-11-10-gap-round1-engine-d3-d4.md) | 선점 자세 연속(D3), 부분 집음 gaze 갱신(D4), 벡터 13개, 펌웨어 `"parse"` 응답·버전 고정·검증 정합 | B+C | 완료 (리뷰 대기, 2026-11-10) |
 | Plan 2 — Web app | [2026-11-11-lamp-web.md](2026-11-11-lamp-web.md) | 사이드바 앱 셸, `/chat` 공급자 어댑터 + 스텁, `/customize` 3화면, 소유자 로그인, `DeviceTransport`(Web Serial/Mock), `/apply` 5단계 | A | 병합됨 (master, 2026-11-20) |
 | Plan 3 — Simulation 1차 + Claude 채팅 | [2026-11-21-lamp-sim-claude.md](2026-11-21-lamp-sim-claude.md) | Claude 어댑터(`propose_lamp_plan`), 시뮬 순수 계층·재생 훅, R3F `LampModel`/`LampScene`, `/simulate`, 홈 `LampScene` | A+B | 병합됨 (master, 2026-11-21) |
+| Plan 3b — 무료 LLM 공급자 | [2026-11-21-lamp-llm-compat.md](2026-11-21-lamp-llm-compat.md) | OpenAI 호환 어댑터, Gemini·Ollama 프리셋 | A | 진행 중 |
 | Plan 4 — Firmware | `2026-11-xx-lamp-firmware.md` | Sensors, StateMachine, MotionPlayer, Actuators, 전체 SerialProtocol, NVS, HIL 확인 | C | 미작성 (2주차 착수 시) |
 
 후속 계획은 Foundation이 만든 인터페이스를 사용하며, 벡터 재생성 없이 `@lamp/schema`를 바꾸지 않는다.
