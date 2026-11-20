@@ -624,7 +624,7 @@ firmware/lamp-esp32/
 - 시간 단위는 항상 `Ms` 접미사, 각도는 `Deg` 접미사 또는 주석.
 - C++: `PascalCase` 클래스, `camelCase` 함수, 멤버 `m_` 접두 없이 `trailing_`. 20 ms 틱 안에서 블로킹 `delay()` 금지.
 - 커밋: Conventional Commits (`feat(fw): ...`, `feat(web): ...`, `feat(schema): ...`).
-- 환경변수: `NEXT_PUBLIC_DEFAULT_TRANSPORT=serial|http`, `OWNER_PASSWORD_HASH`, `AUTH_COOKIE_SECRET`, `PLAN_DAILY_CAP`(기본 2000), LLM 키는 공급자 결정 후(Q3. Claude면 `ANTHROPIC_API_KEY`, OpenAI면 `OPENAI_API_KEY`). `NEXT_PUBLIC_` 접두는 전송 기본값에만 쓴다.
+- 환경변수: `LLM_PROVIDER`(기본 `stub`, `claude`), `ANTHROPIC_API_KEY`(claude일 때 필수, 서버 전용), `LLM_MODEL`(선택, 기본 `claude-opus-5-5`), `OWNER_PASSWORD_HASH`, `AUTH_COOKIE_SECRET`(32자 이상), `PLAN_DAILY_CAP`(기본 2000), `NEXT_PUBLIC_DEFAULT_TRANSPORT=serial|mock`(http는 Stretch). `OPENAI_API_KEY`는 읽지 않는다(D5). `NEXT_PUBLIC_` 접두는 전송 기본값에만 쓴다.
 - Prettier는 `tools/check.sh`와 CI에서 `prettier --check`로 강제한다(gap 분석 K4).
 
 ---
