@@ -1,4 +1,4 @@
-import type { Intensity, LedPattern, MotionType, Situation } from '@lamp/schema';
+import type { Intensity, LedPattern, MotionType, ScenarioId, Situation } from '@lamp/schema';
 import type { LampState } from '@lamp/behavior-engine';
 
 export const MOTION_LABELS: Record<MotionType, string> = {
@@ -85,4 +85,14 @@ export const STATE_LABELS: Record<LampState, string> = {
   MISSING: '안내 중',
   ALL_READY: '완료',
   DOOR_WARNING: '경고',
+};
+
+export const SCENARIO_LABELS: Record<ScenarioId, string> = {
+  ITEM_MISSING_KEYS: '열쇠 두고 가기',
+  ALL_PACKED: '모두 챙김',
+  DOOR_OPEN_WARNING: '문 열림 경고',
+  PICKUP_DURING_ALERT: '알림 중 집음',
+  TWO_MISSING_REPEAT: '두 개 누락 재알림',
+  PRESENCE_TIMEOUT_MID_MOTION: '알림 중 자리 비움',
+  PARTIAL_PICKUP_DURING_ALERT: '1순위만 집음',
 };

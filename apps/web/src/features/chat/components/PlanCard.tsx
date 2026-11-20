@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { LampConfig } from '@lamp/schema';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -27,6 +28,9 @@ export function PlanCard({ config, quote, onAccept }: PlanCardProps) {
           </div>
         ))}
       </dl>
+      <Link href="/simulate" className="text-sm text-accent underline">
+        미리보기에서 확인
+      </Link>
       <p className="text-sm text-muted">확인 후 적용하면 설정에 저장됩니다.</p>
       <Button variant="primary" className="w-full" onClick={onAccept}>
         이 설정 적용
