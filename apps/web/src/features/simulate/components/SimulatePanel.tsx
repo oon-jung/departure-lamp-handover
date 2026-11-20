@@ -1,0 +1,94 @@
+'use client';
+
+import { useState } from 'react';
+import dynamic from 'next/dynamic';
+import { Button } from '@/components/ui/Button';
+import { GuardedLink } from '@/components/NavigationGuard';
+import { Card } from '@/components/ui/Card';
+import { STATE_LABELS } from '@/lib/labels';
+import { selectIsDirty } from '@/store/selectors';
+import { useLampStore } from '@/store/useLampStore';
+import { useTimelinePlayer } from '../hooks/useTimelinePlayer';
+import { PlayerControls } from './PlayerControls';
+import { ScenarioButtons } from './ScenarioButtons';
+import { ScenarioPicker } from './ScenarioPicker';
+
+const LampScene = dynamic(() => import('./LampScene').then((m) => m.LampScene), {
+  ssr: false,
+  loading: () => <div className="h-60 rounded-card bg-soft lg:h-[420px]" />,
+});
+
+export function SimulatePanel() {
+  const draft = useLampStore((s) => s.draft);
+  const saveDraft = useLampStore((s) => s.saveDraft);
+  const dirty = useLampStore(selectIsDirty);
+  const player = useTimelinePlayer(draft);
+  const [zoomed, setZoomed] = useState(false);
+  const [autoRotate, setAutoRotate] = useState(false);
+
+  const labels = [0, 1, 2].map(
+    (i) => draft.items.find((it) => it.switchIndex === i)?.label ?? '',
+  ) as [string, string, string];
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+        <div className="flex flex-col gap-4">
+          <LampScene
+            pan={player.frame.pan}
+            tilt={player.frame.tilt}
+            led={player.frame.led}
+            remaining={player.remaining}
+            doorOpen={player.doorOpen}
+            itemLabels={labels}
+            oledText={player.frame.oledText}
+            zoomed={zoomed}
+            autoRotate={autoRotate}
+            overlay={
+              <span className="inline-block whitespace-nowrap rounded-card bg-surface px-3 py-1 text-sm font-semibold">
+                {STATE_LABELS[player.state]} · 가상 미리보기
+              </span>
+            }
+          />
+          <PlayerControls
+            playing={player.playing}
+            tMs={player.tMs}
+            endMs={player.timeline.endMs}
+            state={player.state}
+            onToggle={player.toggle}
+            zoomed={zoomed}
+            onZoom={() => setZoomed((z) => !z)}
+            autoRotate={autoRotate}
+            onRotate={() => setAutoRotate((r) => !r)}
+          />
+        </div>
+        <div className="flex flex-col gap-4">
+          <Card className="flex flex-col gap-3">
+            <h2 className="text-xl font-bold">상황 테스트</h2>
+            <ScenarioButtons
+              onPress={(id) => (id === 'reset' ? player.reset() : player.inject(id))}
+            />
+          </Card>
+          <Card className="flex flex-col gap-3">
+            <h2 className="text-xl font-bold">프리셋 재생</h2>
+            <ScenarioPicker
+              value={player.isSandbox ? null : player.scenario.id}
+              onPlay={player.loadScenario}
+            />
+          </Card>
+        </div>
+      </div>
+      <div className="flex justify-end gap-2">
+        <GuardedLink
+          href="/customize"
+          className="inline-flex min-h-11 items-center justify-center rounded-card border border-line bg-surface px-4 text-sm font-semibold text-ink transition hover:bg-soft"
+        >
+          설정 수정
+        </GuardedLink>
+        <Button variant="primary" disabled={!dirty} onClick={saveDraft}>
+          설정 저장
+        </Button>
+      </div>
+    </div>
+  );
+}

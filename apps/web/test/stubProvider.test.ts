@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG, LampPlanInputSchema } from '@lamp/schema';
 import { createStubProvider } from '@/lib/llm/stub';
@@ -35,7 +36,10 @@ describe('getProvider', () => {
     expect(getProvider({}).id).toBe('stub');
     expect(getProvider({ LLM_PROVIDER: 'stub' }).id).toBe('stub');
   });
-  it.each(['claude', 'openai'])('throws for %s', (id) => {
+  it.each(['claude', 'openai'])('throws for %s without configuration', (id) => {
     expect(() => getProvider({ LLM_PROVIDER: id })).toThrow(ProviderNotConfiguredError);
+  });
+  it('picks claude when the key is present', () => {
+    expect(getProvider({ LLM_PROVIDER: 'claude', ANTHROPIC_API_KEY: 'sk-test' }).id).toBe('claude');
   });
 });

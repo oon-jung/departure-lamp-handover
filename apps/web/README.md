@@ -1,6 +1,6 @@
 # 출발 도우미 램프 웹
 
-자연어로 램프 설정을 제안받고, 설정을 편집·저장한 뒤 소유자가 USB로 램프에 적용하는 Next.js 앱이다. 현재 LLM은 `stub`만 구현되어 있으며 `claude`/`openai` 선택 시 `/api/plan`은 502를 반환한다. `/simulate`는 Plan 3에서 구현할 자리 표시 화면이다.
+자연어로 램프 설정을 제안받고, 설정을 편집·저장한 뒤 소유자가 USB로 램프에 적용하는 Next.js 앱이다. LLM은 기본 `stub`이며 `LLM_PROVIDER=claude`로 Claude를 쓸 수 있다(`openai`는 미구현으로 `/api/plan`이 502를 반환한다). `/simulate`는 3D 가상 램프로 동작을 확인하는 화면이다.
 
 ## 로컬 실행
 
@@ -25,7 +25,9 @@ pnpm --filter web dev
 
 | 변수 | 설정 |
 |------|------|
-| `LLM_PROVIDER` | 기본 `stub`; 실제 공급자는 Q3 결정 후 추가 |
+| `LLM_PROVIDER` | 기본 `stub`; `claude`로 Claude 연결 |
+| `ANTHROPIC_API_KEY` | `LLM_PROVIDER=claude`일 때 필수, 서버 전용, 로그·응답에 싣지 않음 |
+| `LLM_MODEL` | 기본 `claude-opus-5-5` |
 | `OWNER_PASSWORD_HASH` | 소유자 비밀번호의 bcrypt 해시 |
 | `AUTH_COOKIE_SECRET` | 32자 이상의 무작위 문자열 |
 | `PLAN_DAILY_CAP` | `/api/plan` 인스턴스 전체 일일 상한, 기본 `2000` |
@@ -38,13 +40,21 @@ pnpm --filter web dev
 pnpm tsx tools/hash-password.ts '<비밀번호>'
 ```
 
-출력된 해시를 `apps/web/.env.local`의 `OWNER_PASSWORD_HASH`에 넣고, `AUTH_COOKIE_SECRET`에는 별도로 생성한 32자 이상의 무작위 문자열을 넣는다. Next.js의 `.env.local`에서 `$`가 포함된 bcrypt 해시를 보존하도록 각 `$`를 `\$`로 이스케이프한다. 두 인증 값이 모두 유효하게 설정되기 전에는 로그인이 503 `auth_not_configured`를 반환한다. 환경변수 변경 후 개발 서버를 재시작한다. LLM 키는 서버 전용이며 `ANTHROPIC_API_KEY`와 `OPENAI_API_KEY`는 현재 읽지 않는다(Q3 결정 후 사용).
+출력된 해시를 `apps/web/.env.local`의 `OWNER_PASSWORD_HASH`에 넣고, `AUTH_COOKIE_SECRET`에는 별도로 생성한 32자 이상의 무작위 문자열을 넣는다. Next.js의 `.env.local`에서 `$`가 포함된 bcrypt 해시를 보존하도록 각 `$`를 `\$`로 이스케이프한다. 두 인증 값이 모두 유효하게 설정되기 전에는 로그인이 503 `auth_not_configured`를 반환한다. 환경변수 변경 후 개발 서버를 재시작한다. LLM 키는 서버 전용이며 `OPENAI_API_KEY`는 읽지 않는다.
 
 아래는 형식 예시다. `...` 부분까지 그대로 사용하지 말고 CLI가 출력한 실제 해시의 각 `$` 앞에 백슬래시 하나를 붙인다.
 
 ```dotenv
 OWNER_PASSWORD_HASH=\$2b\$10\$...
 ```
+
+## Claude 연결
+
+`apps/web/.env.local`에 `LLM_PROVIDER=claude`와 `ANTHROPIC_API_KEY=...`를 넣고 개발 서버를 재시작한다. 공개 모드에서는 요청 제한(아래 "요청 제한")과 토큰 비용에 주의한다. 키가 없으면 로그인 503이 아니라 `/api/plan`이 502와 기본 설정 폴백을 돌려준다.
+
+## 가상 미리보기
+
+`/simulate`는 "상황 테스트" 버튼 6개(접근 감지 · 열쇠 누락 · 열쇠 챙기기 · 모두 챙김 · 문 열림 경고 · 대기로 초기화)로 이벤트를 주입하고, 프리셋 시나리오 7개를 재생한다. 일시정지·확대·회전을 지원하며 설정 수정과 설정 저장으로 이어진다. 홈 상단 미리보기는 "열쇠 두고 가기"를 반복 재생한다. WebGL이 없는 기기는 텍스트 폴백을 보여 준다. 모델 교체는 설계서 §5.6의 `public/models/lamp.glb`(2차)로 한다.
 
 ## USB 없이 적용 흐름 확인
 

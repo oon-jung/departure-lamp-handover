@@ -1,0 +1,121 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+
+const push = vi.fn();
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/simulate',
+  useRouter: () => ({ push, replace: vi.fn() }),
+}));
+vi.mock('next/dynamic', () => ({
+  default: () =>
+    function Scene(props: { overlay?: React.ReactNode }) {
+      return <div data-testid="scene">{props.overlay}</div>;
+    },
+}));
+vi.mock('@react-three/fiber', () => ({ Canvas: () => null, useFrame: () => {} }));
+
+import { AppShell } from '@/components/AppShell';
+import { SimulatePanel } from '@/features/simulate/components/SimulatePanel';
+import { useLampStore } from '@/store/useLampStore';
+
+beforeEach(() => {
+  cleanup();
+  push.mockClear();
+  localStorage.clear();
+  useLampStore.getState().resetConfig();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
+  vi.stubGlobal('requestAnimationFrame', (cb: (t: number) => void) =>
+    setTimeout(() => cb(performance.now()), 16),
+  );
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => clearTimeout(id));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+describe('SimulatePanel', () => {
+  it('renders the six situation buttons and the state label', () => {
+    render(<SimulatePanel />);
+    for (const n of ['접근 감지', '열쇠 누락', '열쇠 챙기기', '모두 챙김', '문 열림 경고', '대기로 초기화']) {
+      expect(screen.getByRole('button', { name: n })).toBeTruthy();
+    }
+    expect(screen.getByTestId('scene').textContent).toBe('대기 · 가상 미리보기');
+  });
+
+  it('inject updates the state label after time passes', () => {
+    render(<SimulatePanel />);
+    click('열쇠 누락');
+    click('접근 감지');
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(screen.getByTestId('scene').textContent).toBe('안내 중 · 가상 미리보기');
+  });
+
+  it('save button calls saveDraft and is disabled when clean', () => {
+    render(<SimulatePanel />);
+    const save = screen.getByRole('button', { name: '설정 저장' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    act(() => useLampStore.getState().updateDraft((c) => ({ ...c, name: '바뀐 이름' })));
+    expect(save.disabled).toBe(false);
+    fireEvent.click(save);
+    expect(useLampStore.getState().config.name).toBe('바뀐 이름');
+    expect(save.disabled).toBe(true);
+  });
+
+  it('preset picker plays a scenario', () => {
+    render(<SimulatePanel />);
+    fireEvent.change(screen.getByLabelText('프리셋 시나리오'), { target: { value: 'ALL_PACKED' } });
+    click('프리셋 재생');
+    expect(screen.getByText('재생 중: 모두 챙김')).toBeTruthy();
+  });
+
+  it('pause toggles the button label', () => {
+    render(<SimulatePanel />);
+    click('일시정지');
+    expect(screen.queryByRole('button', { name: '일시정지' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '재생' }));
+    expect(screen.getByRole('button', { name: '일시정지' })).toBeTruthy();
+  });
+});
+
+describe('설정 수정 navigation guard', () => {
+  const renderShell = () =>
+    render(
+      <AppShell title="나의 현관">
+        <SimulatePanel />
+      </AppShell>,
+    );
+
+  it('dirty draft opens the unsaved-changes dialog instead of navigating', () => {
+    renderShell();
+    act(() => useLampStore.getState().updateDraft((c) => ({ ...c, name: '바뀐 이름' })));
+    fireEvent.click(screen.getByText('설정 수정'));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '계속 수정' })).toBeTruthy();
+    expect(push).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '변경 버리기' }));
+    expect(push).toHaveBeenCalledWith('/customize');
+    const { draft, config } = useLampStore.getState();
+    expect(draft).toEqual(config);
+  });
+
+  it('clean draft navigates immediately', () => {
+    renderShell();
+    fireEvent.click(screen.getByText('설정 수정'));
+    expect(push).toHaveBeenCalledWith('/customize');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('modifier-click bypasses the guard', () => {
+    renderShell();
+    act(() => useLampStore.getState().updateDraft((c) => ({ ...c, name: '바뀐 이름' })));
+    fireEvent.click(screen.getByText('설정 수정'), { metaKey: true });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+  });
+});
