@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.12.0",
     "@lamp/behavior-engine": "workspace:*",
     "@lamp/schema": "workspace:*",
     "bcryptjs": "^3.0.3",
