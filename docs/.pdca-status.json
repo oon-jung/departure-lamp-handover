@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "lastUpdated": "2026-11-19T17:56:09.554Z",
+  "lastUpdated": "2026-11-20T03:40:00.000Z",
   "activeFeatures": [
     "departure-assistant-lamp",
     "scratchpad",
@@ -17,37 +17,39 @@
     "departure-assistant-lamp": {
       "phase": "check",
       "startedAt": "2026-11-09T06:51:51.000Z",
-      "updatedAt": "2026-11-10T10:00:00.000Z",
+      "updatedAt": "2026-11-20T03:40:00.000Z",
       "documents": {
         "plan": "docs/01-plan/features/departure-assistant-lamp.plan.md",
         "design": "docs/02-design/features/departure-assistant-lamp.design.md",
         "analysis": "docs/03-analysis/departure-assistant-lamp.analysis.md"
       },
-      "matchRate": 68,
+      "matchRate": 83,
       "iterationCount": 0
     },
     "foundation": {
       "phase": "check",
       "startedAt": "2026-11-09T06:51:51.000Z",
-      "updatedAt": "2026-11-10T10:00:00.000Z",
+      "updatedAt": "2026-11-20T03:40:00.000Z",
       "documents": {
         "plan": "docs/superpowers/plans/2026-11-09-lamp-foundation.md",
         "design": "docs/superpowers/plans/2026-11-09-lamp-foundation.md",
         "analysis": "docs/03-analysis/departure-assistant-lamp.analysis.md"
       },
-      "matchRate": 92,
+      "matchRate": 97,
       "iterationCount": 0
     },
     "web-app": {
-      "phase": "plan",
+      "phase": "check",
       "startedAt": "2026-11-09T06:51:51.000Z",
-      "updatedAt": "2026-11-09T06:51:51.000Z",
-      "documents": {},
-      "matchRate": null,
+      "updatedAt": "2026-11-20T03:40:00.000Z",
+      "documents": {
+        "plan": "docs/superpowers/plans/2026-11-11-lamp-web.md",
+        "design": "docs/02-design/features/departure-assistant-lamp.design.md",
+        "analysis": "docs/03-analysis/departure-assistant-lamp.analysis.md"
+      },
+      "matchRate": 92,
       "iterationCount": 0,
-      "blockedBy": [
-        "foundation"
-      ]
+      "blockedBy": []
     },
     "simulation": {
       "phase": "plan",
@@ -1077,6 +1079,11 @@
       "feature": "apply",
       "phase": "do",
       "action": "updated"
+    },
+    {
+      "at": "2026-11-20T03:40:00.000Z",
+      "feature": "web-app",
+      "event": "feat/web-plan2 merged into master (175a1ee), tools/check.sh green; gap analysis round 2: overall 83%, web 92%, foundation 97%; true gaps 0 high / 3 medium / 12 low"
     }
   ]
 }
