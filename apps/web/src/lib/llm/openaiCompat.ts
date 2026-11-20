@@ -92,24 +92,35 @@ export function createOpenAiCompatProvider(options: OpenAiCompatOptions): PlanPr
     });
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
-    let res: Response;
-    try {
-      res = await doFetch(url, { method: 'POST', headers, body, signal: controller.signal });
-    } catch {
-      throw new RetryableError(`${id}: network error or timeout`);
-    } finally {
-      clearTimeout(timer);
-    }
-    if (!res || typeof res.status !== 'number') throw new RetryableError(`${id}: network error`);
-    if (res.status === 429 || res.status >= 500) {
-      throw new RetryableError(`${id}: HTTP ${res.status}`);
-    }
-    if (!res.ok) throw new Error(`${id}: request failed (HTTP ${res.status})`);
+    // Rejects when the timer fires, so a stalled body read cannot hang even if the body ignores the signal.
+    const aborted = new Promise<never>((_, reject) => {
+      controller.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+    });
+    aborted.catch(() => undefined);
     let data: ChatResponse;
     try {
-      data = (await res.json()) as ChatResponse;
-    } catch {
-      throw new RetryableError(`${id}: unreadable response`);
+      let res: Response;
+      try {
+        res = await Promise.race([
+          doFetch(url, { method: 'POST', headers, body, signal: controller.signal }),
+          aborted,
+        ]);
+      } catch {
+        throw new RetryableError(`${id}: network error or timeout`);
+      }
+      if (!res || typeof res.status !== 'number') throw new RetryableError(`${id}: network error`);
+      if (res.status === 429 || res.status >= 500) {
+        throw new RetryableError(`${id}: HTTP ${res.status}`);
+      }
+      if (!res.ok) throw new Error(`${id}: request failed (HTTP ${res.status})`);
+      try {
+        data = (await Promise.race([res.json(), aborted])) as ChatResponse;
+      } catch (e) {
+        if (e instanceof SyntaxError) throw new Error(`${id}: invalid JSON response (status ${res.status})`);
+        throw new RetryableError(`${id}: network error or timeout`);
+      }
+    } finally {
+      clearTimeout(timer);
     }
     if (!Array.isArray(data?.choices) || data.choices.length === 0) {
       throw new RetryableError(`${id}: empty choices`);

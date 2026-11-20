@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CONFIG, LampPlanInputSchema } from '@lamp/schema';
-import { createOpenAiCompatProvider, GEMINI_BASE_URL, GEMINI_DEFAULT_MODEL, OLLAMA_DEFAULT_MODEL } from '@/lib/llm/openaiCompat';
+import { createOpenAiCompatProvider, GEMINI_BASE_URL, GEMINI_DEFAULT_MODEL, GEMINI_FALLBACK_MODELS, OLLAMA_DEFAULT_MODEL } from '@/lib/llm/openaiCompat';
 import { PLAN_TOOL_NAME, SYSTEM_PROMPT } from '@/lib/llm/planTool';
 import { getProvider, ProviderNotConfiguredError } from '@/lib/llm';
 
@@ -77,6 +77,70 @@ describe('openai-compatible provider', () => {
     const provider = createOpenAiCompatProvider({ id: 'gemini', baseUrl: GEMINI_BASE_URL, apiKey: 'g-key', model: 'm1', fallbackModels: ['m2', 'm3'], fetch: fetchMock as unknown as typeof fetch });
     expect((await provider.propose(input)).planInput).not.toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+  it('timeout covers a stalled body read and aborts the signal', async () => {
+    const stalled = new Response(new ReadableStream({ start() {} }), { status: 200 });
+    const fetchMock = vi.fn().mockResolvedValueOnce(stalled);
+    const provider = createOpenAiCompatProvider({ id: 'gemini', baseUrl: GEMINI_BASE_URL, apiKey: 'g-key', model: 'm1', timeoutMs: 15, fetch: fetchMock as unknown as typeof fetch });
+    const t0 = Date.now();
+    await expect(provider.propose(input)).rejects.toThrow(/gemini/);
+    expect(Date.now() - t0).toBeLessThan(500);
+    expect((fetchMock.mock.calls[0][1] as RequestInit).signal?.aborted).toBe(true);
+  });
+  it('stalled body falls back to the next model', async () => {
+    const stalled = new Response(new ReadableStream({ start() {} }), { status: 200 });
+    const { fetchMock, provider } = mk([stalled, toolReply(plan)], { timeoutMs: 15 });
+    expect((await provider.propose(input)).planInput).not.toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+  it('clears the timer after a normal call', async () => {
+    vi.useFakeTimers();
+    try {
+      const { provider } = mk([toolReply(plan)]);
+      await provider.propose(input);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('malformed 200 JSON throws immediately without fallback', async () => {
+    const { fetchMock, provider } = mk([new Response('{oops', { status: 200 }), toolReply(plan)]);
+    await expect(provider.propose(input)).rejects.toThrow(/invalid JSON response \(status 200\)/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+  it('does not leak the key from a network error message', async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new Error('connect failed Bearer g-key'));
+    const provider = createOpenAiCompatProvider({ id: 'gemini', baseUrl: GEMINI_BASE_URL, apiKey: 'g-key', model: 'm1', fallbackModels: ['m2'], fetch: fetchMock as unknown as typeof fetch });
+    const err = await provider.propose(input).then(() => null, (e: unknown) => e);
+    expect(String(err)).toMatch(/gemini/);
+    expect(String(err)).not.toContain('g-key');
+  });
+  it('tries models in order and sends no temperature', async () => {
+    const { fetchMock, provider } = mk([json(503, {}), toolReply(plan)]);
+    await provider.propose(input);
+    const bodies = fetchMock.mock.calls.map((c) => JSON.parse(c[1].body as string));
+    expect(bodies[0].model).toBe(GEMINI_DEFAULT_MODEL);
+    expect(bodies[1].model).toBe('alt-model');
+    expect(bodies[0]).not.toHaveProperty('temperature');
+  });
+  it('gemini preset constants and LLM_MODEL override', () => {
+    expect(GEMINI_DEFAULT_MODEL).toBe('gemini-3.1-flash-lite');
+    expect(GEMINI_FALLBACK_MODELS).toEqual(['gemini-3-flash-preview']);
+    expect(getProvider({ LLM_PROVIDER: 'gemini', GEMINI_API_KEY: 'k', LLM_MODEL: 'x' }).id).toBe('gemini');
+  });
+  it('first user turn carries config, later turns do not', async () => {
+    const { fetchMock, provider } = mk([toolReply(plan)]);
+    await provider.propose({
+      messages: [
+        { role: 'user', content: '첫 말' },
+        { role: 'assistant', content: '답' },
+        { role: 'user', content: '둘째 말' },
+      ],
+      currentConfig: DEFAULT_CONFIG,
+    });
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+    expect(body.messages[1].content).toContain('현재 설정(JSON):');
+    expect(body.messages[3]).toEqual({ role: 'user', content: '둘째 말' });
   });
   it('does not fall back on 400', async () => {
     const { fetchMock, provider } = mk([json(400, { error: { message: 'bad schema' } }), toolReply(plan)]);
