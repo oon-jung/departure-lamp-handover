@@ -4,7 +4,7 @@
 |------|------|------|------|------|
 | Foundation | [2026-11-09-lamp-foundation.md](2026-11-09-lamp-foundation.md) | 모노레포, `@lamp/schema` 계약, 동작 엔진과 골든 벡터, 웹/펌웨어 스켈레톤, CLAUDE.md 계층과 CI, BOM | 공통 | 병합됨 (master, 2026-11-10) |
 | Gap Round 1 — 엔진 D3·D4 + 펌웨어 계약 정합 | [2026-11-10-gap-round1-engine-d3-d4.md](2026-11-10-gap-round1-engine-d3-d4.md) | 선점 자세 연속(D3), 부분 집음 gaze 갱신(D4), 벡터 13개, 펌웨어 `"parse"` 응답·버전 고정·검증 정합 | B+C | 완료 (리뷰 대기, 2026-11-10) |
-| Plan 2 — Web app | `2026-11-xx-lamp-web.md` | `/chat` Claude tool use, `/customize`, `/apply` Web Serial 전송 | A | 미작성 (2주차 착수 시) |
+| Plan 2 — Web app | `2026-11-11-lamp-web.md` | 사이드바 앱 셸, `/chat` 공급자 어댑터 + 스텁, `/customize` 3화면, 소유자 로그인, `DeviceTransport`(Web Serial/Mock), `/apply` 5단계 | A | 구현 완료 (`feat/web-plan2`, 2026-11-20, 리뷰·병합 대기) |
 | Plan 3 — Simulation | `2026-11-xx-lamp-sim.md` | `/simulate` R3F `LampModel`, `TimelinePlayer`, `ScenarioPicker` | B | 미작성 (2주차 착수 시) |
 | Plan 4 — Firmware | `2026-11-xx-lamp-firmware.md` | Sensors, StateMachine, MotionPlayer, Actuators, 전체 SerialProtocol, NVS, HIL 확인 | C | 미작성 (2주차 착수 시) |
 
