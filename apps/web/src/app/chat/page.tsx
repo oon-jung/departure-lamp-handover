@@ -1,9 +1,16 @@
-import { PageShell } from '@/components/PageShell';
+import { AppShell } from '@/components/AppShell';
+import { ChatPanel } from '@/features/chat/components/ChatPanel';
 
 export default function Page() {
   return (
-    <PageShell route="chat" title="AI와 대화하기">
-      <p className="text-zinc-500">AI 대화 화면은 Plan 2에서 구현됩니다.</p>
-    </PageShell>
+    <AppShell title="나의 현관">
+      <div className="flex flex-col gap-6">
+        <div>
+          <h1 className="text-4xl font-bold">AI 대화 설정</h1>
+          <p className="mt-2 text-muted">원하는 내용을 입력하고 추천 설정을 확인하세요.</p>
+        </div>
+        <ChatPanel variant="full" />
+      </div>
+    </AppShell>
   );
 }

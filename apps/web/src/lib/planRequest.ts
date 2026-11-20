@@ -3,8 +3,9 @@ import { LampConfigSchema } from '@lamp/schema';
 
 export const PlanRequestSchema = z.object({
   messages: z
-    .array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().min(1) }))
-    .min(1),
+    .array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().min(1).max(2000) }))
+    .min(1)
+    .max(20),
   currentConfig: LampConfigSchema.nullable(),
 });
 

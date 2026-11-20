@@ -20,7 +20,7 @@
 |------|------|
 | `packages/lamp-schema` | `@lamp/schema`. zod 스키마, 타입, JSON Schema, 시나리오 프리셋, 테스트 벡터 (단일 진실 공급원) |
 | `packages/behavior-engine` | `@lamp/behavior-engine`. 상태 머신, 모션 플레이어, `buildTimeline()` (순수 TS) |
-| `apps/web` | Next.js App Router. `/chat` `/customize` `/simulate` `/apply`, `/api/plan` |
+| `apps/web` | Next.js App Router. `/` `/chat` `/customize` `/customize/{items,detail,summary}` `/simulate` `/apply` `/login`, `/api/plan`, `/api/auth/*` |
 | `firmware/lamp-esp32` | PlatformIO (환경 `esp32dev`, `native`) |
 | `hardware` | `BOM.md`, `wiring.md`, `mechanics.md` |
 | `tools/check.sh` | 전체 검증 스크립트 |
@@ -66,15 +66,15 @@ FULL=1 tools/check.sh # 위에 pio run -e esp32dev(ESP32 컴파일) 추가
 - 시간 단위는 항상 `Ms` 접미사, 각도는 `Deg` 접미사 또는 주석.
 - C++: `PascalCase` 클래스, `camelCase` 함수, 멤버는 `trailing_`.
 - UI 카피와 채팅은 한국어. OLED 문자열(`oledLabel`)은 ASCII만 쓴다 (Adafruit_SSD1306 기본 폰트).
-- 환경변수: `ANTHROPIC_API_KEY`(서버 전용), `NEXT_PUBLIC_DEFAULT_TRANSPORT=serial|http`.
+- 환경변수: `LLM_PROVIDER`(기본 `stub`), `OWNER_PASSWORD_HASH`, `AUTH_COOKIE_SECRET`(32자 이상), `PLAN_DAILY_CAP`, `NEXT_PUBLIC_DEFAULT_TRANSPORT=serial|mock`(http는 Stretch), `NODE_ENV`. LLM 키는 서버 전용이며 `ANTHROPIC_API_KEY`/`OPENAI_API_KEY`는 Q3 결정 후 사용한다.
 
 ## TDD
 
 테스트를 먼저 쓰고 실패를 확인한 뒤 구현한다 (기반 계획이 이 방식으로 작성됨). 시뮬레이션과 펌웨어의 일치는 공유 테스트 벡터로 검증한다.
 
-## Claude API
+## LLM 어댑터
 
-`apps/web/src/app/api/plan` 을 건드리기 전에 `claude-api` 스킬을 먼저 로드한다. 도구 입력 스키마는 `packages/lamp-schema/schema/lamp-plan-input.schema.json`.
+공급자 어댑터는 `apps/web/src/lib/llm/<provider>.ts`에만 둔다. `LLM_PROVIDER`로 선택하며 기본값은 `stub`이다. Claude 어댑터를 추가할 때 `claude-api` 스킬을 먼저 로드한다. 도구 입력 스키마는 `packages/lamp-schema/schema/lamp-plan-input.schema.json`.
 
 ## PDCA
 
@@ -84,7 +84,7 @@ FULL=1 tools/check.sh # 위에 pio run -e esp32dev(ESP32 컴파일) 추가
 |---------|------|------|
 | `departure-assistant-lamp` | do | `docs/01-plan/features/`, `docs/02-design/features/` |
 | `foundation` | do | `docs/superpowers/plans/2026-11-09-lamp-foundation.md` |
-| `web-app` | plan | (착수 시 후속 계획 작성) |
+| `web-app` | do | `docs/superpowers/plans/2026-11-11-lamp-web.md` |
 | `simulation` | plan | (착수 시 후속 계획 작성) |
 | `firmware` | plan | (착수 시 후속 계획 작성), `foundation`에 의존 |
 

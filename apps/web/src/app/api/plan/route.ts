@@ -1,7 +1,17 @@
-import { DEFAULT_CONFIG, LampPlanInputSchema, mergePlanIntoConfig } from '@lamp/schema';
 import { PlanRequestSchema, type PlanResponse } from '@/lib/planRequest';
+import { clientIp } from '@/lib/clientIp';
+import { planLimiter } from '@/lib/rateLimit';
+import { getProvider } from '@/lib/llm';
+import { FALLBACK_MESSAGE, fallbackConfig, runPlan } from '@/lib/plan/pipeline';
 
 export async function POST(req: Request): Promise<Response> {
+  const limit = planLimiter.check(clientIp(req));
+  if (!limit.ok) {
+    return Response.json(
+      { error: 'rate_limited', retryAfterSec: limit.retryAfterSec },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } },
+    );
+  }
   let json: unknown;
   try {
     json = await req.json();
@@ -10,14 +20,24 @@ export async function POST(req: Request): Promise<Response> {
   }
   const parsed = PlanRequestSchema.safeParse(json);
   if (!parsed.success) {
-    return Response.json({ error: 'invalid request', issues: parsed.error.issues }, { status: 400 });
+    const issues =
+      process.env.NODE_ENV === 'production'
+        ? parsed.error.issues.map(({ path }) => ({ path }))
+        : parsed.error.issues;
+    return Response.json({ error: 'invalid request', issues }, { status: 400 });
   }
-  // Stub: always proposes default behavior, keeping the caller's calibration. Real AI in Plan 2.
-  const plan = LampPlanInputSchema.parse(DEFAULT_CONFIG);
-  const body: PlanResponse = {
-    assistantMessage: '기본 설정을 제안드릴게요. (AI 연동은 Plan 2에서)',
-    config: mergePlanIntoConfig(plan, parsed.data.currentConfig),
-    configChanged: true,
-  };
-  return Response.json(body);
+  try {
+    const body: PlanResponse = await runPlan(getProvider(), parsed.data);
+    return Response.json(body);
+  } catch (err) {
+    console.error('[api/plan] provider failed:', err instanceof Error ? err.name : 'unknown');
+    return Response.json(
+      {
+        error: 'provider_failed',
+        config: fallbackConfig(parsed.data.currentConfig),
+        assistantMessage: FALLBACK_MESSAGE,
+      },
+      { status: 502 },
+    );
+  }
 }

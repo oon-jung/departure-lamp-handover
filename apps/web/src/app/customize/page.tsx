@@ -1,18 +1,10 @@
-'use client';
-
-import { PageShell } from '@/components/PageShell';
-import { useLampStore } from '@/store/useLampStore';
+import { AppShell } from '@/components/AppShell';
+import { SettingsHub } from '@/features/customize/components/SettingsHub';
 
 export default function Page() {
-  const config = useLampStore((s) => s.config);
   return (
-    <PageShell route="customize" title="직접 다듬기">
-      <p className="mb-3 font-semibold">{config.name}</p>
-      <ul className="list-disc pl-5">
-        {config.items.map((item) => (
-          <li key={item.id}>{item.label}</li>
-        ))}
-      </ul>
-    </PageShell>
+    <AppShell title="나의 현관">
+      <SettingsHub />
+    </AppShell>
   );
 }
