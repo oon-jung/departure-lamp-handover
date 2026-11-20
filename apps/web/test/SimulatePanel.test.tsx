@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 
+const push = vi.fn();
 vi.mock('next/navigation', () => ({
   usePathname: () => '/simulate',
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push, replace: vi.fn() }),
 }));
 vi.mock('next/dynamic', () => ({
   default: () =>
@@ -13,11 +14,13 @@ vi.mock('next/dynamic', () => ({
 }));
 vi.mock('@react-three/fiber', () => ({ Canvas: () => null, useFrame: () => {} }));
 
+import { AppShell } from '@/components/AppShell';
 import { SimulatePanel } from '@/features/simulate/components/SimulatePanel';
 import { useLampStore } from '@/store/useLampStore';
 
 beforeEach(() => {
   cleanup();
+  push.mockClear();
   localStorage.clear();
   useLampStore.getState().resetConfig();
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
@@ -77,5 +80,42 @@ describe('SimulatePanel', () => {
     expect(screen.queryByRole('button', { name: '일시정지' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '재생' }));
     expect(screen.getByRole('button', { name: '일시정지' })).toBeTruthy();
+  });
+});
+
+describe('설정 수정 navigation guard', () => {
+  const renderShell = () =>
+    render(
+      <AppShell title="나의 현관">
+        <SimulatePanel />
+      </AppShell>,
+    );
+
+  it('dirty draft opens the unsaved-changes dialog instead of navigating', () => {
+    renderShell();
+    act(() => useLampStore.getState().updateDraft((c) => ({ ...c, name: '바뀐 이름' })));
+    fireEvent.click(screen.getByText('설정 수정'));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '계속 수정' })).toBeTruthy();
+    expect(push).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '변경 버리기' }));
+    expect(push).toHaveBeenCalledWith('/customize');
+    const { draft, config } = useLampStore.getState();
+    expect(draft).toEqual(config);
+  });
+
+  it('clean draft navigates immediately', () => {
+    renderShell();
+    fireEvent.click(screen.getByText('설정 수정'));
+    expect(push).toHaveBeenCalledWith('/customize');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('modifier-click bypasses the guard', () => {
+    renderShell();
+    act(() => useLampStore.getState().updateDraft((c) => ({ ...c, name: '바뀐 이름' })));
+    fireEvent.click(screen.getByText('설정 수정'), { metaKey: true });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(push).not.toHaveBeenCalled();
   });
 });

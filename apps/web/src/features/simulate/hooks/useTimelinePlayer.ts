@@ -54,9 +54,11 @@ export function useTimelinePlayer(
   // Mutable mirrors read by the rAF loop and the actions.
   const tRef = useRef(0);
   const endRef = useRef(endMs);
+  const scenarioRef = useRef(scenario);
   useEffect(() => {
     endRef.current = endMs;
-  }, [endMs]);
+    scenarioRef.current = scenario;
+  }, [endMs, scenario]);
 
   const setT = useCallback((t: number) => {
     tRef.current = t;
@@ -110,6 +112,7 @@ export function useTimelinePlayer(
   const loadScenario = useCallback(
     (s: Scenario) => {
       endRef.current = s.endMs;
+      scenarioRef.current = s;
       setScenario(s);
       setT(0);
       setPlaying(true);
@@ -120,11 +123,10 @@ export function useTimelinePlayer(
   const inject = useCallback(
     (id: Exclude<SituationButtonId, 'reset'>) => {
       const t = Math.min(tRef.current, endRef.current);
-      setScenario((prev) => {
-        const next = injectEvents(prev, eventsFor(id, t));
-        endRef.current = next.endMs;
-        return next;
-      });
+      const next = injectEvents(scenarioRef.current, eventsFor(id, t));
+      scenarioRef.current = next;
+      endRef.current = next.endMs;
+      setScenario(next);
       setT(t);
       setPlaying(true);
     },

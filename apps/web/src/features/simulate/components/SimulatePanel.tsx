@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
-import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
+import { GuardedLink } from '@/components/NavigationGuard';
 import { Card } from '@/components/ui/Card';
 import { STATE_LABELS } from '@/lib/labels';
 import { selectIsDirty } from '@/store/selectors';
@@ -45,7 +45,7 @@ export function SimulatePanel() {
             zoomed={zoomed}
             autoRotate={autoRotate}
             overlay={
-              <span className="absolute left-3 top-3 rounded-card bg-surface px-3 py-1 text-sm font-semibold">
+              <span className="inline-block whitespace-nowrap rounded-card bg-surface px-3 py-1 text-sm font-semibold">
                 {STATE_LABELS[player.state]} · 가상 미리보기
               </span>
             }
@@ -79,12 +79,12 @@ export function SimulatePanel() {
         </div>
       </div>
       <div className="flex justify-end gap-2">
-        <Link
+        <GuardedLink
           href="/customize"
           className="inline-flex min-h-11 items-center justify-center rounded-card border border-line bg-surface px-4 text-sm font-semibold text-ink transition hover:bg-soft"
         >
           설정 수정
-        </Link>
+        </GuardedLink>
         <Button variant="primary" disabled={!dirty} onClick={saveDraft}>
           설정 저장
         </Button>
