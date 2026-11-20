@@ -67,17 +67,15 @@ describe('SimulatePanel', () => {
   it('preset picker plays a scenario', () => {
     render(<SimulatePanel />);
     fireEvent.change(screen.getByLabelText('프리셋 시나리오'), { target: { value: 'ALL_PACKED' } });
-    fireEvent.click(screen.getAllByRole('button', { name: '재생' }).at(-1)!);
+    click('프리셋 재생');
     expect(screen.getByText('재생 중: 모두 챙김')).toBeTruthy();
   });
 
   it('pause toggles the button label', () => {
     render(<SimulatePanel />);
     click('일시정지');
-    // '재생' 버튼은 플레이어와 프리셋 선택기에 하나씩 있다.
     expect(screen.queryByRole('button', { name: '일시정지' })).toBeNull();
-    expect(screen.getAllByRole('button', { name: '재생' })).toHaveLength(2);
-    fireEvent.click(screen.getAllByRole('button', { name: '재생' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: '재생' }));
     expect(screen.getByRole('button', { name: '일시정지' })).toBeTruthy();
   });
 });

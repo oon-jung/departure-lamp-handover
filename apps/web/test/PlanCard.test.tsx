@@ -31,7 +31,9 @@ describe('PlanCard link', () => {
   it('links to the simulator', () => {
     cleanup();
     render(<PlanCard config={DEFAULT_CONFIG} onAccept={() => {}} />);
-    expect(screen.getByRole('link', { name: '미리보기에서 확인' }).getAttribute('href')).toBe('/simulate');
+    const link = screen.getByRole('link', { name: '미리보기에서 확인' });
+    expect(link.getAttribute('href')).toBe('/simulate');
+    expect(link.className).toContain('min-h-11');
   });
 });
 

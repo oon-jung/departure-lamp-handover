@@ -81,7 +81,7 @@ export function SimulatePanel() {
       <div className="flex justify-end gap-2">
         <Link
           href="/customize"
-          className="inline-flex min-h-[44px] items-center justify-center rounded-card border border-line bg-surface px-4 text-sm font-semibold text-ink transition hover:bg-soft"
+          className="inline-flex min-h-11 items-center justify-center rounded-card border border-line bg-surface px-4 text-sm font-semibold text-ink transition hover:bg-soft"
         >
           설정 수정
         </Link>

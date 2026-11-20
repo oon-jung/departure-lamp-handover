@@ -28,7 +28,7 @@ export function PlanCard({ config, quote, onAccept }: PlanCardProps) {
           </div>
         ))}
       </dl>
-      <Link href="/simulate" className="text-sm text-accent underline">
+      <Link href="/simulate" className="inline-flex min-h-11 items-center text-sm text-accent underline">
         미리보기에서 확인
       </Link>
       <p className="text-sm text-muted">확인 후 적용하면 설정에 저장됩니다.</p>

@@ -30,7 +30,7 @@ export function ScenarioPicker({ value, onPlay }: ScenarioPickerProps) {
           ))}
         </select>
         <Button variant="primary" onClick={() => onPlay(SCENARIOS[selected])}>
-          재생
+          프리셋 재생
         </Button>
       </div>
       {loaded ? <p className="text-sm text-muted">재생 중: {loaded}</p> : null}
