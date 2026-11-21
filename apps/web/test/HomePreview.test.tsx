@@ -17,6 +17,7 @@ beforeEach(() => {
   cleanup();
   localStorage.clear();
   useLampStore.getState().setConfig(DEFAULT_CONFIG);
+  vi.spyOn(useLampStore.persist, 'hasHydrated').mockReturnValue(true);
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
   vi.stubGlobal('requestAnimationFrame', (cb: (t: number) => void) =>
     setTimeout(() => cb(performance.now()), 16),
@@ -25,6 +26,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -52,5 +54,14 @@ describe('HomePreview', () => {
     expect(screen.getByText(/설정 전/)).toBeTruthy();
     expect(screen.getByText('설정하면 램프 동작을 미리 볼 수 있어요.')).toBeTruthy();
     expect(screen.queryByRole('link', { name: '미리보기 확대' })).toBeNull();
+  });
+
+  it('renders only a skeleton before hydration', () => {
+    vi.spyOn(useLampStore.persist, 'hasHydrated').mockReturnValue(false);
+    useLampStore.getState().resetConfig();
+    const { container } = render(<HomePreview />);
+    expect(screen.queryByText(/설정 전/)).toBeNull();
+    expect(screen.queryByTestId('scene')).toBeNull();
+    expect(container.querySelector('.bg-soft')).toBeTruthy();
   });
 });

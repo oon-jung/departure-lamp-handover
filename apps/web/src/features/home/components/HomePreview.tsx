@@ -6,6 +6,7 @@ import type { LampState } from '@lamp/behavior-engine';
 import { SCENARIOS, type LampConfig } from '@lamp/schema';
 import { useTimelinePlayer } from '@/features/simulate/hooks/useTimelinePlayer';
 import { STATE_LABELS } from '@/lib/labels';
+import { useHydrated } from '@/store/useHydrated';
 import { useLampStore } from '@/store/useLampStore';
 
 const LampScene = dynamic(
@@ -25,7 +26,9 @@ export const HOME_CAPTIONS: Record<LampState, string> = {
 };
 
 export function HomePreview() {
+  const hydrated = useHydrated();
   const config = useLampStore((s) => s.config);
+  if (!hydrated) return <div className="h-60 rounded-card bg-soft lg:h-[420px]" />;
   return config === null ? <EmptyPreview /> : <ConfiguredPreview config={config} />;
 }
 
