@@ -134,6 +134,44 @@ describe('ItemsPanel', () => {
   });
 });
 
+describe('SettingsHub reset', () => {
+  it('resets to first visit after confirmation', () => {
+    lamp().addMessage({ role: 'user', content: '안녕' });
+    render(<SettingsHub />);
+    fireEvent.click(screen.getByRole('button', { name: '처음 상태로 되돌리기' }));
+    expect(screen.getByText('모든 설정을 지울까요?')).toBeTruthy();
+    expect(screen.getByText('저장된 설정과 대화가 사라지고 첫 방문 상태로 돌아가요.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '지우기' }));
+    expect(lamp().config).toBeNull();
+    expect(lamp().messages).toEqual([]);
+    expect(screen.getByText('처음 상태로 돌아왔어요')).toBeTruthy();
+  });
+
+  it('cancel keeps the config', () => {
+    render(<SettingsHub />);
+    fireEvent.click(screen.getByRole('button', { name: '처음 상태로 되돌리기' }));
+    fireEvent.click(screen.getByRole('button', { name: '취소' }));
+    expect(lamp().config).not.toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('shows the no-items description when unconfigured', () => {
+    lamp().resetConfig();
+    render(<SettingsHub />);
+    expect(screen.getByText('아직 물건이 없어요 · 추가해 주세요')).toBeTruthy();
+  });
+});
+
+describe('SettingsSummary unconfigured', () => {
+  it('shows 저장된 설정이 없어요 when unconfigured', () => {
+    lamp().resetConfig();
+    render(<SettingsSummary />);
+    expect(screen.getByText('저장된 설정이 없어요')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '대화로 정하기' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: '직접 설정' })).toBeTruthy();
+  });
+});
+
 describe('ItemsPanel add and remove', () => {
   it('starts empty, adds a custom item via the form, and enables 저장', () => {
     lamp().resetConfig();

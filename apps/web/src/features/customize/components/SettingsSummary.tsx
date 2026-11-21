@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { SITUATIONS } from '@lamp/schema';
 import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { useLampStore } from '@/store/useLampStore';
 import { INTENSITY_LABELS, MOTION_ACTION_LABELS, PATTERN_LABELS, SITUATION_LABELS } from '@/lib/labels';
 import { LINK_PRIMARY, LINK_SECONDARY } from '@/components/ui/linkStyles';
@@ -30,6 +31,17 @@ function Block({ title, links, children }: { title: string; links: { href: strin
 
 export function SettingsSummary({ readOnly = false }: { readOnly?: boolean } = {}) {
   const config = useLampStore((s) => s.config);
+  if (config === null) {
+    return (
+      <EmptyState
+        title="저장된 설정이 없어요"
+        links={[
+          { href: '/chat', label: '대화로 정하기' },
+          { href: '/customize/items', label: '직접 설정' },
+        ]}
+      />
+    );
+  }
   const { behaviors, timing, calibration } = config;
   const editLinks = (links: { href: string; label: string }[]) => (readOnly ? [] : links);
 

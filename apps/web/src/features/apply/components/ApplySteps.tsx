@@ -1,6 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { useLampStore } from '@/store/useLampStore';
 import { useDevice } from '../hooks/useDevice';
 import { ConnectStep } from './ConnectStep';
 import { DeviceStatus } from './DeviceStatus';
@@ -15,6 +17,8 @@ const LOST = '연결이 끊겼어요. 케이블을 확인하고 다시 연결해
 
 export function ApplySteps() {
   const { status, disconnect } = useDevice();
+  const config = useLampStore((s) => s.config);
+  const markApplied = useLampStore((s) => s.markApplied);
   const [step, setStep] = useState<Step>(() => (status === 'connected' ? 2 : 1));
   const [prevStatus, setPrevStatus] = useState(status);
   const [notice, setNotice] = useState<string | null>(null);
@@ -43,14 +47,37 @@ export function ApplySteps() {
       <p className="hidden rounded-card border border-line bg-surface p-4 text-sm max-[599px]:block">
         실물 램프 적용은 PC에서 해 주세요. 설정은 이 기기에 저장되어 있어요.
       </p>
+      {config === null ? (
+        <div className="max-[599px]:hidden">
+          <EmptyState
+            title="먼저 설정을 만들어 주세요"
+            description="설정을 저장한 뒤 램프에 보낼 수 있어요."
+            links={[
+              { href: '/chat', label: '대화로 정하기' },
+              { href: '/customize/items', label: '직접 설정' },
+            ]}
+          />
+        </div>
+      ) : (
       <div className="flex flex-col gap-6 max-[599px]:hidden">
         {step === 1 && <ConnectStep notice={notice} onConnected={() => go(2)} />}
         {step === 2 && <RecognizeStep onNext={() => go(3)} onDisconnect={leave} />}
-        {step === 3 && <SendStep onBackToDevice={() => go(1)} onCancel={() => go(2)} onSent={() => go(4)} />}
+        {step === 3 && (
+          <SendStep
+            config={config}
+            onBackToDevice={() => go(1)}
+            onCancel={() => go(2)}
+            onSent={() => {
+              markApplied();
+              go(4);
+            }}
+          />
+        )}
         {step === 4 && <DoneStep onRetry={() => go(3)} onReconnect={() => go(1)} onNext={() => go(5)} />}
         {step === 5 && <SensorCheckStep onBack={() => go(4)} />}
         <DeviceStatus />
       </div>
+      )}
     </>
   );
 }

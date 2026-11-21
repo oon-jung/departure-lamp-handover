@@ -16,13 +16,15 @@ vi.mock('@react-three/fiber', () => ({ Canvas: () => null, useFrame: () => {} })
 
 import { AppShell } from '@/components/AppShell';
 import { SimulatePanel } from '@/features/simulate/components/SimulatePanel';
+import { DEFAULT_CONFIG } from '@lamp/schema';
 import { useLampStore } from '@/store/useLampStore';
 
 beforeEach(() => {
   cleanup();
   push.mockClear();
   localStorage.clear();
-  useLampStore.getState().resetConfig();
+  useLampStore.getState().setConfig(DEFAULT_CONFIG);
+  useLampStore.getState().restartTutorial();
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
   vi.stubGlobal('requestAnimationFrame', (cb: (t: number) => void) =>
     setTimeout(() => cb(performance.now()), 16),
@@ -63,7 +65,7 @@ describe('SimulatePanel', () => {
     act(() => useLampStore.getState().updateDraft((c) => ({ ...c, name: '바뀐 이름' })));
     expect(save.disabled).toBe(false);
     fireEvent.click(save);
-    expect(useLampStore.getState().config.name).toBe('바뀐 이름');
+    expect(useLampStore.getState().config?.name).toBe('바뀐 이름');
     expect(save.disabled).toBe(true);
   });
 
@@ -80,6 +82,24 @@ describe('SimulatePanel', () => {
     expect(screen.queryByRole('button', { name: '일시정지' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '재생' }));
     expect(screen.getByRole('button', { name: '일시정지' })).toBeTruthy();
+  });
+});
+
+describe('SimulatePanel unconfigured', () => {
+  it('shows 먼저 설정을 만들어 주세요 when the draft has no items', () => {
+    useLampStore.getState().resetConfig();
+    render(<SimulatePanel />);
+    expect(screen.getByText('먼저 설정을 만들어 주세요')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '대화로 정하기' }).getAttribute('href')).toBe('/chat');
+    expect(screen.getByRole('link', { name: '직접 설정' }).getAttribute('href')).toBe('/customize/items');
+    expect(screen.queryByRole('button', { name: '설정 저장' })).toBeNull();
+    expect(useLampStore.getState().tutorial.simulateVisited).toBe(false);
+  });
+
+  it('marks simulateVisited when rendering a configured draft', () => {
+    expect(useLampStore.getState().tutorial.simulateVisited).toBe(false);
+    render(<SimulatePanel />);
+    expect(useLampStore.getState().tutorial.simulateVisited).toBe(true);
   });
 });
 

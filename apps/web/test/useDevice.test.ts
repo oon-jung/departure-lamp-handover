@@ -12,7 +12,7 @@ const dev = () => useDeviceStore.getState();
 beforeEach(() => {
   cleanup();
   localStorage.clear();
-  useLampStore.getState().resetConfig();
+  useLampStore.getState().setConfig(DEFAULT_CONFIG);
   dev().reset();
 });
 

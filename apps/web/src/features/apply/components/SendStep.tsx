@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import type { LampConfig } from '@lamp/schema';
 import { Button } from '@/components/ui/Button';
 import { SettingsSummary } from '@/features/customize/components/SettingsSummary';
 import { useDeviceStore } from '@/store/useDeviceStore';
@@ -10,16 +11,17 @@ import { useDevice } from '../hooks/useDevice';
 import { StepFrame } from './StepFrame';
 
 export function SendStep({
+  config,
   onBackToDevice,
   onCancel,
   onSent,
 }: {
+  config: LampConfig;
   onBackToDevice(): void;
   onCancel(): void;
   onSent(): void;
 }) {
   const { apply, session } = useDevice();
-  const config = useLampStore((s) => s.config);
   const dirty = useLampStore(selectIsDirty);
   const hasIssues = selectConfigIssues(config).length > 0;
   const [sending, setSending] = useState(false);

@@ -31,7 +31,8 @@ export function DoneStep({
     setVerifying(true);
     try {
       const deviceConfig = await verify();
-      setMatch(deviceConfig !== null && deepEqual(deviceConfig, useLampStore.getState().config));
+      const saved = useLampStore.getState().config;
+      setMatch(deviceConfig !== null && saved !== null && deepEqual(deviceConfig, saved));
     } finally {
       setVerifying(false);
     }

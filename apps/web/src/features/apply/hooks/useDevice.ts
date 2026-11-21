@@ -125,7 +125,7 @@ export function useDevice(factory: () => DeviceTransport = createTransport) {
 
   const apply = useCallback(async (): Promise<ApplyResult> => {
     const config = useLampStore.getState().config;
-    if (selectConfigIssues(config).length > 0) throw new Error('invalid_config');
+    if (config === null || selectConfigIssues(config).length > 0) throw new Error('invalid_config');
     const store = useDeviceStore.getState();
     let result: ApplyResult;
     try {
@@ -180,7 +180,7 @@ export function useDevice(factory: () => DeviceTransport = createTransport) {
   }, []);
 
   const testMotion = useCallback(async (situation: Situation): Promise<boolean> => {
-    const b = useLampStore.getState().config.behaviors[situation];
+    const b = (useLampStore.getState().config ?? DEFAULT_CONFIG).behaviors[situation];
     const motion = b.motion === 'none' ? DEFAULT_CONFIG.behaviors[situation].motion : b.motion;
     try {
       const res = await requireTransport().send({ cmd: 'test', motion, intensity: b.intensity, repeat: b.repeat });

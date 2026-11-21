@@ -1,10 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { LampConfig } from '@lamp/schema';
 import dynamic from 'next/dynamic';
 import { Button } from '@/components/ui/Button';
 import { GuardedLink } from '@/components/NavigationGuard';
 import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { STATE_LABELS } from '@/lib/labels';
 import { selectIsDirty } from '@/store/selectors';
 import { useLampStore } from '@/store/useLampStore';
@@ -20,6 +22,24 @@ const LampScene = dynamic(() => import('./LampScene').then((m) => m.LampScene), 
 
 export function SimulatePanel() {
   const draft = useLampStore((s) => s.draft);
+  if (draft.items.length === 0) {
+    return (
+      <EmptyState
+        title="먼저 설정을 만들어 주세요"
+        description="물건을 정하면 램프 동작을 미리 볼 수 있어요."
+        links={[
+          { href: '/chat', label: '대화로 정하기' },
+          { href: '/customize/items', label: '직접 설정' },
+        ]}
+      />
+    );
+  }
+  return <ConfiguredSimulate draft={draft} />;
+}
+
+function ConfiguredSimulate({ draft }: { draft: LampConfig }) {
+  const markSimulateVisited = useLampStore((s) => s.markSimulateVisited);
+  useEffect(() => markSimulateVisited(), [markSimulateVisited]);
   const saveDraft = useLampStore((s) => s.saveDraft);
   const dirty = useLampStore(selectIsDirty);
   const player = useTimelinePlayer(draft);

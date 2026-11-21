@@ -22,7 +22,7 @@ describe('useChat', () => {
     push.mockClear();
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
-    useLampStore.getState().resetConfig();
+    useLampStore.getState().setConfig(DEFAULT_CONFIG);
     useLampStore.getState().clearChat();
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -48,6 +48,17 @@ describe('useChat', () => {
     expect(s.proposal).toEqual(proposed);
     expect(result.current.pending).toBe(false);
     expect(result.current.error).toBeNull();
+  });
+
+  it('sends currentConfig null when unconfigured', async () => {
+    useLampStore.getState().resetConfig();
+    fetchMock.mockResolvedValue(jsonResponse(200, { assistantMessage: 'ok', config: null, configChanged: false }));
+    const { result } = renderHook(() => useChat());
+    await act(async () => {
+      await result.current.send('안녕');
+    });
+    const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
+    expect(body.currentConfig).toBeNull();
   });
 
   it('ignores empty input and caps the request at the last 20 messages', async () => {

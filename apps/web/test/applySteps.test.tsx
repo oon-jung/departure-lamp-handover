@@ -8,6 +8,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
+import { DEFAULT_CONFIG } from '@lamp/schema';
 import { DeviceError, MockTransport } from '@/lib/transport';
 import { useDeviceStore } from '@/store/useDeviceStore';
 import { useLampStore } from '@/store/useLampStore';
@@ -20,7 +21,8 @@ beforeEach(() => {
   cleanup();
   push.mockClear();
   localStorage.clear();
-  useLampStore.getState().resetConfig();
+  useLampStore.getState().setConfig(DEFAULT_CONFIG);
+  useLampStore.getState().restartTutorial();
   dev().reset();
   process.env.NEXT_PUBLIC_DEFAULT_TRANSPORT = 'mock';
 });
@@ -46,6 +48,25 @@ describe('ApplySteps', () => {
     expect(screen.getByText('설정을 램프에 저장했어요')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '저장 확인' }));
     await screen.findByText('램프 설정이 저장본과 같아요');
+  });
+
+  it('marks applied after a successful send', async () => {
+    render(<ApplySteps />);
+    expect(useLampStore.getState().tutorial.applied).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: '연결 시작' }));
+    await screen.findByText('2. 기기 인식');
+    fireEvent.click(screen.getByRole('button', { name: '설정 전송으로' }));
+    fireEvent.click(screen.getByRole('button', { name: '램프에 전송' }));
+    await screen.findByText('4. 전송 완료');
+    expect(useLampStore.getState().tutorial.applied).toBe(true);
+  });
+
+  it('blocks the steps when unconfigured', () => {
+    useLampStore.getState().resetConfig();
+    render(<ApplySteps />);
+    expect(screen.getByText('먼저 설정을 만들어 주세요')).toBeTruthy();
+    expect(screen.getByText('설정을 저장한 뒤 램프에 보낼 수 있어요.')).toBeTruthy();
+    expect(screen.queryByText('1. 램프 연결')).toBeNull();
   });
 
   it('shows the NVS warning when persisted is false', async () => {
@@ -177,7 +198,7 @@ describe('ApplySteps reconnect and initial step', () => {
 
 describe('SendStep with an invalid saved config', () => {
   it('disables 램프에 전송 and shows the error status', async () => {
-    const bad = { ...useLampStore.getState().config, name: '' };
+    const bad = { ...DEFAULT_CONFIG, name: '' };
     useLampStore.setState({ config: bad, draft: bad });
     render(<ApplySteps />);
     fireEvent.click(screen.getByRole('button', { name: '연결 시작' }));
