@@ -84,7 +84,7 @@ FULL=1 tools/check.sh # 위에 pio run -e esp32dev(ESP32 컴파일) 추가
 |---------|------|------|
 | `departure-assistant-lamp` | do | `docs/01-plan/features/`, `docs/02-design/features/` |
 | `foundation` | do | `docs/superpowers/plans/2026-11-09-lamp-foundation.md` |
-| `web-app` | do | `docs/superpowers/plans/2026-11-11-lamp-web.md`, `docs/superpowers/plans/2026-11-21-lamp-sim-claude.md` |
+| `web-app` | do | `docs/superpowers/plans/2026-11-11-lamp-web.md`, `docs/superpowers/plans/2026-11-21-lamp-sim-claude.md`, `docs/superpowers/plans/2026-11-22-lamp-first-run.md` |
 | `simulation` | do | `docs/superpowers/plans/2026-11-21-lamp-sim-claude.md` |
 | `firmware` | plan | (착수 시 후속 계획 작성), `foundation`에 의존 |
 

@@ -4,6 +4,7 @@
 
 - 라우트: `/` `/chat` `/customize` `/customize/{items,detail,summary}` `/simulate` `/apply` `/login`, API는 `/api/plan`, `/api/auth/*`. `/apply` 보호는 `src/proxy.ts`에서 한다.
 - 설정(`LampConfig`)의 유일한 소유자는 Zustand 스토어 `src/store/useLampStore.ts`다. 컴포넌트는 로컬 state에 설정 사본을 두지 않고 스토어를 읽고 갱신한다.
+- `config`는 `LampConfig | null`(null = 미설정), `draft`는 항상 객체(`EMPTY_DRAFT`, 물건 0개 가능, 저장은 스키마 통과 시에만).
 - 3D(R3F) 코드는 `src/features/simulate` 아래에만 둔다.
 - Web Serial 코드는 `src/lib/transport` 아래에만 둔다. 화면은 `DeviceTransport` 인터페이스로만 접근한다.
 - AI 도구 입력 스키마(`lamp-plan-input.schema.json`)에 `calibration`을 넣지 않는다. 서보 보정은 사용자가 `/customize`에서 직접 한다.
