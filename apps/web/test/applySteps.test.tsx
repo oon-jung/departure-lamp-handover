@@ -22,6 +22,7 @@ beforeEach(() => {
   push.mockClear();
   localStorage.clear();
   useLampStore.getState().setConfig(DEFAULT_CONFIG);
+  vi.spyOn(useLampStore.persist, 'hasHydrated').mockReturnValue(true);
   useLampStore.getState().restartTutorial();
   dev().reset();
   process.env.NEXT_PUBLIC_DEFAULT_TRANSPORT = 'mock';

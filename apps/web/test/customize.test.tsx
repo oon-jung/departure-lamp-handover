@@ -11,7 +11,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(search),
 }));
 
-import { useLampStore } from '@/store/useLampStore';
+import { INITIAL_TUTORIAL, useLampStore } from '@/store/useLampStore';
 import { useDeviceStore } from '@/store/useDeviceStore';
 import { selectIsDirty } from '@/store/selectors';
 import { useToast } from '@/features/customize/hooks/useToast';
@@ -35,6 +35,7 @@ beforeEach(() => {
   search = '';
   localStorage.clear();
   lamp().setConfig(DEFAULT_CONFIG);
+  vi.spyOn(useLampStore.persist, 'hasHydrated').mockReturnValue(true);
   useDeviceStore.getState().reset();
   useToast.getState().clear();
 });
@@ -110,10 +111,22 @@ describe('ItemsPanel', () => {
     expect(screen.getAllByText(/감지 상태는 연결 후 확인/).length).toBe(1);
   });
 
-  it('duplicate switchIndex shows an issue and disables save', () => {
+  it('pads used by other rows are disabled in the edit select', () => {
     render(<ItemsPanel />);
     fireEvent.click(screen.getByRole('button', { name: '지갑 이름 · 받침판 수정' }));
-    fireEvent.change(screen.getByLabelText('지갑 받침판'), { target: { value: '2' } });
+    const opts = Array.from(
+      (screen.getByLabelText('지갑 받침판') as HTMLSelectElement).options,
+    ).map((o) => [o.value, o.disabled]);
+    expect(opts).toEqual([
+      ['1', false],
+      ['2', true],
+      ['3', true],
+    ]);
+  });
+
+  it('a duplicate switchIndex (backstop) shows an issue and disables save', () => {
+    act(() => lamp().updateDraft((c) => ({ ...c, items: c.items.map((it, i) => (i === 0 ? { ...it, switchIndex: 1 } : it)) })));
+    render(<ItemsPanel />);
     expect(lamp().draft.items[0].switchIndex).toBe(1);
     expect(screen.getByText('받침판 번호가 겹칩니다')).toBeTruthy();
     const save = screen.getByRole('button', {
@@ -137,6 +150,8 @@ describe('ItemsPanel', () => {
 describe('SettingsHub reset', () => {
   it('resets to first visit after confirmation', () => {
     lamp().addMessage({ role: 'user', content: '안녕' });
+    lamp().dismissTutorial();
+    expect(lamp().tutorial).not.toEqual(INITIAL_TUTORIAL);
     render(<SettingsHub />);
     fireEvent.click(screen.getByRole('button', { name: '처음 상태로 되돌리기' }));
     expect(screen.getByText('모든 설정을 지울까요?')).toBeTruthy();
@@ -144,6 +159,7 @@ describe('SettingsHub reset', () => {
     fireEvent.click(screen.getByRole('button', { name: '지우기' }));
     expect(lamp().config).toBeNull();
     expect(lamp().messages).toEqual([]);
+    expect(lamp().tutorial).toEqual(INITIAL_TUTORIAL);
     expect(screen.getByText('처음 상태로 돌아왔어요')).toBeTruthy();
   });
 
@@ -213,6 +229,21 @@ describe('ItemsPanel add and remove', () => {
     expect(screen.getByText('1. 텀블러')).toBeTruthy();
     expect(screen.queryByText(/도시락/)).toBeNull();
     expect(lamp().draft.items.map((i) => i.label)).toEqual(['텀블러']);
+  });
+
+  it('deleting the first of two custom rows keeps only the second', () => {
+    lamp().updateDraft((c) => ({
+      ...c,
+      items: [
+        { id: 'custom', label: '텀블러', oledLabel: 'Tumbler', enabled: true, switchIndex: 0 },
+        { id: 'custom', label: '도시락', oledLabel: 'Lunch', enabled: true, switchIndex: 1 },
+      ],
+    }));
+    render(<ItemsPanel />);
+    fireEvent.click(screen.getByRole('button', { name: '텀블러 삭제' }));
+    expect(screen.getByText('1. 도시락')).toBeTruthy();
+    expect(screen.queryByText(/텀블러/)).toBeNull();
+    expect(lamp().draft.items.map((i) => i.label)).toEqual(['도시락']);
   });
 
   it('never submits a pad that became taken while the form was open', () => {

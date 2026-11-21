@@ -30,7 +30,8 @@ function subscribe(l: () => void): () => void {
 function isPending(): boolean {
   return inflight !== null;
 }
-function cancelInflight(): void {
+/** 마운트와 무관하게 진행 중인 채팅 요청을 취소한다 (초기화 등 훅 밖에서 사용). */
+export function cancelChatRequest(): void {
   generation += 1;
   inflight?.abort.abort();
   inflight = null;
@@ -111,7 +112,7 @@ export function useChat(): UseChatResult {
   }, [router]);
 
   const clear = useCallback(() => {
-    cancelInflight();
+    cancelChatRequest();
     useLampStore.getState().clearChat();
     setError(null);
   }, []);

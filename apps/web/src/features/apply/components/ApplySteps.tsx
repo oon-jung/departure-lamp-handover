@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { SETUP_LINKS } from '@/lib/setupLinks';
+import { useHydrated } from '@/store/useHydrated';
 import { useLampStore } from '@/store/useLampStore';
 import { useDevice } from '../hooks/useDevice';
 import { ConnectStep } from './ConnectStep';
@@ -16,6 +18,7 @@ type Step = 1 | 2 | 3 | 4 | 5;
 const LOST = '연결이 끊겼어요. 케이블을 확인하고 다시 연결해 주세요';
 
 export function ApplySteps() {
+  const hydrated = useHydrated();
   const { status, disconnect } = useDevice();
   const config = useLampStore((s) => s.config);
   const markApplied = useLampStore((s) => s.markApplied);
@@ -42,20 +45,21 @@ export function ApplySteps() {
     void disconnect();
   };
 
+  if (!hydrated) return <div className="h-40 rounded-card bg-soft" />;
+
   return (
     <>
       <p className="hidden rounded-card border border-line bg-surface p-4 text-sm max-[599px]:block">
-        실물 램프 적용은 PC에서 해 주세요. 설정은 이 기기에 저장되어 있어요.
+        {config === null
+          ? '아직 저장된 설정이 없어요. 먼저 설정을 만든 뒤 PC에서 램프에 보내 주세요.'
+          : '실물 램프 적용은 PC에서 해 주세요. 설정은 이 기기에 저장되어 있어요.'}
       </p>
       {config === null ? (
         <div className="max-[599px]:hidden">
           <EmptyState
             title="먼저 설정을 만들어 주세요"
             description="설정을 저장한 뒤 램프에 보낼 수 있어요."
-            links={[
-              { href: '/chat', label: '대화로 정하기' },
-              { href: '/customize/items', label: '직접 설정' },
-            ]}
+            links={SETUP_LINKS}
           />
         </div>
       ) : (

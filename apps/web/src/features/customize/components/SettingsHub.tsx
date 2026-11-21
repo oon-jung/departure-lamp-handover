@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Dialog } from '@/components/ui/Dialog';
+import { cancelChatRequest } from '@/features/chat/hooks/useChat';
+import { useHydrated } from '@/store/useHydrated';
 import { useLampStore } from '@/store/useLampStore';
 import { useDeviceStore } from '@/store/useDeviceStore';
 import { selectEnabledItems } from '@/store/selectors';
@@ -20,6 +22,7 @@ interface Row {
 }
 
 export function SettingsHub() {
+  const hydrated = useHydrated();
   const config = useLampStore((s) => s.config);
   const status = useDeviceStore((s) => s.status);
   const resetConfig = useLampStore((s) => s.resetConfig);
@@ -40,6 +43,7 @@ export function SettingsHub() {
 
   const reset = () => {
     resetConfig();
+    cancelChatRequest();
     clearChat();
     restartTutorial();
     setConfirmOpen(false);
@@ -57,6 +61,8 @@ export function SettingsHub() {
     },
     { icon: '✦', title: 'AI 대화 설정', desc: '대화로 물건 알림과 램프 반응 설정', action: 'AI 대화 열기', href: '/chat' },
   ];
+
+  if (!hydrated) return <div className="h-40 rounded-card bg-soft" />;
 
   return (
     <div className="flex flex-col gap-6">

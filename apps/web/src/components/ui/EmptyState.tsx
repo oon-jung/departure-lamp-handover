@@ -5,7 +5,7 @@ import { LINK_SECONDARY } from './linkStyles';
 export interface EmptyStateProps {
   title: string;
   description?: string;
-  links: { href: string; label: string }[];
+  links: readonly { href: string; label: string }[];
 }
 
 export function EmptyState({ title, description, links }: EmptyStateProps) {

@@ -5,6 +5,7 @@ import type { ItemSlot } from '@lamp/schema';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Toggle } from '@/components/ui/Toggle';
+import { useHydrated } from '@/store/useHydrated';
 import { useLampStore } from '@/store/useLampStore';
 import { useDeviceStore } from '@/store/useDeviceStore';
 import { addItem, MAX_ITEMS, nextSwitchIndex, removeItem } from '../lib/itemSlots';
@@ -26,6 +27,7 @@ function sensorHint(
 }
 
 export function ItemsPanel() {
+  const hydrated = useHydrated();
   const items = useLampStore((s) => s.draft.items);
   const updateDraft = useLampStore((s) => s.updateDraft);
   const status = useDeviceStore((s) => s.status);
@@ -78,7 +80,9 @@ export function ItemsPanel() {
       <p className="rounded-card bg-soft px-4 py-3 text-sm">
         물건을 안내할지 선택하고, 오른쪽 ↑ ↓ 버튼으로 안내 순서를 바꿔요.
       </p>
-      {items.length === 0 ? (
+      {!hydrated ? (
+        <div className="h-40 rounded-card bg-soft" />
+      ) : items.length === 0 ? (
         <p className="rounded-card border border-line px-4 py-6 text-center text-muted">
           아직 물건이 없어요. 물건 추가를 눌러 시작해요.
         </p>
@@ -95,7 +99,7 @@ export function ItemsPanel() {
             </thead>
             <tbody>
               {items.map((item, i) => (
-                <Fragment key={item.switchIndex}>
+                <Fragment key={i}>
                   <tr className="border-b border-line">
                     <td className="py-2 pr-4">
                       <p className="font-semibold">{`${i + 1}. ${item.label}`}</p>
@@ -184,9 +188,15 @@ export function ItemsPanel() {
                                 })
                               }
                             >
-                              <option value={1}>1번</option>
-                              <option value={2}>2번</option>
-                              <option value={3}>3번</option>
+                              {([0, 1, 2] as const).map((n) => (
+                                <option
+                                  key={n}
+                                  value={n + 1}
+                                  disabled={items.some((o, j) => j !== i && o.switchIndex === n)}
+                                >
+                                  {n + 1}번
+                                </option>
+                              ))}
                             </select>
                           </label>
                         </div>

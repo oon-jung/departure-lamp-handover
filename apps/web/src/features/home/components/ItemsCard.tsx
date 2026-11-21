@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { LINK_SECONDARY } from '@/components/ui/linkStyles';
 import { useHydrated } from '@/store/useHydrated';
 import { useLampStore } from '@/store/useLampStore';
+import { SETUP_LINKS } from '@/lib/setupLinks';
 import { selectEnabledItems } from '@/store/selectors';
 
 export function ItemsCard() {
@@ -16,10 +17,7 @@ export function ItemsCard() {
     return (
       <EmptyState
         title="아직 챙길 물건이 없어요"
-        links={[
-          { href: '/chat', label: '대화로 정하기' },
-          { href: '/customize/items', label: '직접 설정' },
-        ]}
+        links={SETUP_LINKS}
       />
     );
   }

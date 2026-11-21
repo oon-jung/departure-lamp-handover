@@ -5,7 +5,7 @@ import { DEFAULT_CONFIG, type LampConfig } from '@lamp/schema';
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
-import { useChat } from '@/features/chat/hooks/useChat';
+import { cancelChatRequest, useChat } from '@/features/chat/hooks/useChat';
 import { useLampStore } from '@/store/useLampStore';
 
 const proposed: LampConfig = { ...DEFAULT_CONFIG, name: '추천 설정' };
@@ -59,6 +59,30 @@ describe('useChat', () => {
     });
     const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
     expect(body.currentConfig).toBeNull();
+  });
+
+  it('cancelChatRequest drops a late response so a reset chat stays clean', async () => {
+    let resolveFetch!: (r: Response) => void;
+    fetchMock.mockReturnValue(new Promise<Response>((r) => (resolveFetch = r)));
+    const { result } = renderHook(() => useChat());
+    let sent!: Promise<void>;
+    act(() => {
+      sent = result.current.send('안녕');
+    });
+    expect(result.current.pending).toBe(true);
+    act(() => {
+      cancelChatRequest();
+      useLampStore.getState().clearChat();
+    });
+    expect(result.current.pending).toBe(false);
+    await act(async () => {
+      resolveFetch(jsonResponse(200, { assistantMessage: '늦은 답', config: proposed, configChanged: true }));
+      await sent;
+    });
+    const s = useLampStore.getState();
+    expect(s.messages).toEqual([]);
+    expect(s.proposal).toBeNull();
+    expect(result.current.pending).toBe(false);
   });
 
   it('ignores empty input and caps the request at the last 20 messages', async () => {

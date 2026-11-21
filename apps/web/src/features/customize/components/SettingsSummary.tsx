@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { SITUATIONS } from '@lamp/schema';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { SETUP_LINKS } from '@/lib/setupLinks';
+import { useHydrated } from '@/store/useHydrated';
 import { useLampStore } from '@/store/useLampStore';
 import { INTENSITY_LABELS, MOTION_ACTION_LABELS, PATTERN_LABELS, SITUATION_LABELS } from '@/lib/labels';
 import { LINK_PRIMARY, LINK_SECONDARY } from '@/components/ui/linkStyles';
@@ -30,15 +32,14 @@ function Block({ title, links, children }: { title: string; links: { href: strin
 }
 
 export function SettingsSummary({ readOnly = false }: { readOnly?: boolean } = {}) {
+  const hydrated = useHydrated();
   const config = useLampStore((s) => s.config);
+  if (!hydrated) return <div className="h-40 rounded-card bg-soft" />;
   if (config === null) {
     return (
       <EmptyState
         title="저장된 설정이 없어요"
-        links={[
-          { href: '/chat', label: '대화로 정하기' },
-          { href: '/customize/items', label: '직접 설정' },
-        ]}
+        links={SETUP_LINKS}
       />
     );
   }
@@ -56,7 +57,7 @@ export function SettingsSummary({ readOnly = false }: { readOnly?: boolean } = {
       <Block title="준비할 물건" links={editLinks([{ href: '/customize/items', label: '수정' }])}>
         <ol className="flex flex-col gap-1 text-sm">
           {config.items.map((it, i) => (
-            <li key={it.id}>
+            <li key={it.switchIndex}>
               {`${i + 1}. ${it.label} · 받침판 ${it.switchIndex + 1} · ${it.enabled ? '알림 받기' : '알림 끔'}`}
             </li>
           ))}

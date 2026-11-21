@@ -97,7 +97,7 @@ export const useLampStore = create<LampStore>()(
     {
       name: 'lamp-config-v1',
       version: 3,
-      skipHydration: true, // rehydrated by <StoreHydrator /> after hydration, so SSR HTML (defaults) matches
+      skipHydration: true, // rehydrated by <StoreHydrator /> after hydration, so SSR HTML (null config, EMPTY_DRAFT) matches
       storage: createJSONStorage(() => localStorage),
       partialize: (s) => ({
         config: s.config,
@@ -119,12 +119,13 @@ export const useLampStore = create<LampStore>()(
             ...state,
             config: keep ? parsed.data : null,
             draft: keep ? state.draft : null,
-            tutorial: INITIAL_TUTORIAL,
+            // Long-time users with a kept config skip the first-run welcome.
+            tutorial: keep ? { ...INITIAL_TUTORIAL, dismissed: true } : INITIAL_TUTORIAL,
           };
         }
         return state as never;
       },
-      // Persisted configs are untrusted: an invalid one falls back to the default instead of breaking /api/plan.
+      // Persisted configs are untrusted: an invalid one falls back to null (draft: EMPTY_DRAFT) instead of breaking /api/plan.
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<LampConfigHolder>;
         const config = LampConfigSchema.safeParse(p.config);

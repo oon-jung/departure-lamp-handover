@@ -51,7 +51,7 @@ function propose({ messages, currentConfig }: ProviderInput): ProviderOutput {
     return { assistantMessage: STUB_ASK_ITEMS, planInput: null };
   }
   // 설정이 없으면 동작·타이밍만 기본값을 기반으로 하고, 물건은 언급분으로만 채운다.
-  const base: LampConfig = currentConfig ?? DEFAULT_CONFIG;
+  const base: LampConfig = currentConfig ?? { ...DEFAULT_CONFIG, name: '내 설정' };
   const items = reorderItems(base.items, mentioned);
 
   const intensity = hasAny(text, QUIET) ? 'low' : hasAny(text, STRONG) ? 'high' : null;

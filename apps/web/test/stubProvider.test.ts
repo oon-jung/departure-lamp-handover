@@ -12,6 +12,7 @@ describe('stub provider', () => {
     const out = await ask('열쇠를 자주 잊어요, 조용하게');
     const plan = LampPlanInputSchema.parse(out.planInput);
     expect(plan.items.map((i) => i.id)).toEqual(['keys']);
+    expect(plan.name).toBe('내 설정');
     expect(Object.values(plan.behaviors).every((b) => b.intensity === 'low')).toBe(true);
     expect(plan.timing.repeatIntervalMs).toBe(8000);
     expect(out.assistantMessage).toContain('직접 다듬기에서 더 바꿀 수 있어요');

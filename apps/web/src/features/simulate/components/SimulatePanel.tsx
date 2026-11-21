@@ -8,6 +8,8 @@ import { GuardedLink } from '@/components/NavigationGuard';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { STATE_LABELS } from '@/lib/labels';
+import { SETUP_LINKS } from '@/lib/setupLinks';
+import { useHydrated } from '@/store/useHydrated';
 import { selectIsDirty } from '@/store/selectors';
 import { useLampStore } from '@/store/useLampStore';
 import { useTimelinePlayer } from '../hooks/useTimelinePlayer';
@@ -21,16 +23,25 @@ const LampScene = dynamic(() => import('./LampScene').then((m) => m.LampScene), 
 });
 
 export function SimulatePanel() {
+  const hydrated = useHydrated();
   const draft = useLampStore((s) => s.draft);
+  const hasProposal = useLampStore((s) => s.proposal !== null);
+  if (!hydrated) return <div className="h-60 rounded-card bg-soft lg:h-[420px]" />;
   if (draft.items.length === 0) {
+    if (hasProposal) {
+      return (
+        <EmptyState
+          title="추천 설정을 먼저 적용해 주세요"
+          description="대화창에서 '이 설정 적용'을 누르면 여기서 동작을 볼 수 있어요."
+          links={[{ href: '/chat', label: '추천 보기' }]}
+        />
+      );
+    }
     return (
       <EmptyState
         title="먼저 설정을 만들어 주세요"
         description="물건을 정하면 램프 동작을 미리 볼 수 있어요."
-        links={[
-          { href: '/chat', label: '대화로 정하기' },
-          { href: '/customize/items', label: '직접 설정' },
-        ]}
+        links={SETUP_LINKS}
       />
     );
   }

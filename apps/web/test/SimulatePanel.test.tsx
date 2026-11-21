@@ -24,6 +24,7 @@ beforeEach(() => {
   push.mockClear();
   localStorage.clear();
   useLampStore.getState().setConfig(DEFAULT_CONFIG);
+  vi.spyOn(useLampStore.persist, 'hasHydrated').mockReturnValue(true);
   useLampStore.getState().restartTutorial();
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
   vi.stubGlobal('requestAnimationFrame', (cb: (t: number) => void) =>
@@ -94,6 +95,24 @@ describe('SimulatePanel unconfigured', () => {
     expect(screen.getByRole('link', { name: '직접 설정' }).getAttribute('href')).toBe('/customize/items');
     expect(screen.queryByRole('button', { name: '설정 저장' })).toBeNull();
     expect(useLampStore.getState().tutorial.simulateVisited).toBe(false);
+  });
+
+  it('shows a skeleton instead of the empty copy before hydration', () => {
+    useLampStore.getState().resetConfig();
+    vi.spyOn(useLampStore.persist, 'hasHydrated').mockReturnValue(false);
+    const { container } = render(<SimulatePanel />);
+    expect(screen.queryByText(/먼저 설정을/)).toBeNull();
+    expect(screen.queryByText('상황 테스트')).toBeNull();
+    expect(container.querySelector('.bg-soft')).not.toBeNull();
+  });
+
+  it('points to the chat proposal when unconfigured with a pending proposal', () => {
+    useLampStore.getState().resetConfig();
+    useLampStore.getState().setProposal(DEFAULT_CONFIG);
+    render(<SimulatePanel />);
+    expect(screen.getByText('추천 설정을 먼저 적용해 주세요')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '추천 보기' }).getAttribute('href')).toBe('/chat');
+    expect(screen.queryByText('먼저 설정을 만들어 주세요')).toBeNull();
   });
 
   it('marks simulateVisited when rendering a configured draft', () => {

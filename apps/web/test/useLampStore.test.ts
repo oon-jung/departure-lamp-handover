@@ -120,7 +120,7 @@ describe('useLampStore', () => {
     expect(s.draft).toEqual(s.config);
     expect(s.messages).toEqual([]);
     expect(s.proposal).toBeNull();
-    expect(s.tutorial).toEqual(INITIAL_TUTORIAL);
+    expect(s.tutorial).toEqual({ ...INITIAL_TUTORIAL, dismissed: true });
   });
 
   it('migrates a v2 store: a changed config is kept', async () => {
@@ -132,6 +132,7 @@ describe('useLampStore', () => {
     const s = useLampStore.getState();
     expect(s.config).toEqual(renamed);
     expect(s.draft).toEqual(renamed);
+    expect(s.tutorial).toEqual({ ...INITIAL_TUTORIAL, dismissed: true });
   });
 
   it('migrates a v2 store: an untouched DEFAULT_CONFIG becomes null with EMPTY_DRAFT', async () => {
@@ -146,6 +147,7 @@ describe('useLampStore', () => {
     const s = useLampStore.getState();
     expect(s.config).toBeNull();
     expect(s.draft).toEqual(EMPTY_DRAFT);
+    expect(s.tutorial).toEqual(INITIAL_TUTORIAL);
   });
 
   it('merge: invalid persisted config -> null, tutorial of wrong shape -> INITIAL_TUTORIAL', async () => {
