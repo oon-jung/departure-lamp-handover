@@ -1,6 +1,27 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { DEFAULT_CONFIG, LampConfigSchema, type LampConfig } from '@lamp/schema';
+import { EMPTY_DRAFT } from './emptyDraft';
+import { deepEqual } from './selectors';
+
+export { EMPTY_DRAFT };
+
+export interface TutorialState {
+  dismissed: boolean;
+  simulateVisited: boolean;
+  applied: boolean;
+}
+
+export const INITIAL_TUTORIAL: TutorialState = { dismissed: false, simulateVisited: false, applied: false };
+
+function parseTutorial(v: unknown): TutorialState {
+  if (typeof v !== 'object' || v === null) return INITIAL_TUTORIAL;
+  const t = v as Record<string, unknown>;
+  if (typeof t.dismissed !== 'boolean' || typeof t.simulateVisited !== 'boolean' || typeof t.applied !== 'boolean') {
+    return INITIAL_TUTORIAL;
+  }
+  return { dismissed: t.dismissed, simulateVisited: t.simulateVisited, applied: t.applied };
+}
 
 export interface ChatMessage {
   id: string;
@@ -10,10 +31,11 @@ export interface ChatMessage {
 }
 
 interface LampStore {
-  config: LampConfig; // 저장본
+  config: LampConfig | null; // 저장본 (null = 아직 설정 없음)
   draft: LampConfig; // 편집본
   messages: ChatMessage[];
   proposal: LampConfig | null;
+  tutorial: TutorialState;
   updateDraft(patch: (c: LampConfig) => LampConfig): void;
   saveDraft(): void;
   discardDraft(): void;
@@ -23,6 +45,10 @@ interface LampStore {
   setProposal(c: LampConfig | null): void;
   acceptProposal(): void;
   clearChat(): void;
+  dismissTutorial(): void;
+  restartTutorial(): void;
+  markSimulateVisited(): void;
+  markApplied(): void;
 }
 
 interface LampConfigHolder {
@@ -30,6 +56,7 @@ interface LampConfigHolder {
   draft: unknown;
   messages: ChatMessage[];
   proposal: unknown;
+  tutorial: unknown;
 }
 
 function newId(): string {
@@ -39,15 +66,17 @@ function newId(): string {
 export const useLampStore = create<LampStore>()(
   persist(
     (set, get) => ({
-      config: DEFAULT_CONFIG,
-      draft: DEFAULT_CONFIG,
+      config: null,
+      draft: EMPTY_DRAFT,
       messages: [],
       proposal: null,
+      tutorial: INITIAL_TUTORIAL,
       updateDraft: (patch) => set((s) => ({ draft: patch(s.draft) })),
-      saveDraft: () => set((s) => ({ config: s.draft })),
-      discardDraft: () => set((s) => ({ draft: s.config })),
+      saveDraft: () =>
+        set((s) => (LampConfigSchema.safeParse(s.draft).success ? { config: s.draft } : {})),
+      discardDraft: () => set((s) => ({ draft: s.config ?? EMPTY_DRAFT })),
       setConfig: (next) => set({ config: next, draft: next }),
-      resetConfig: () => set({ config: DEFAULT_CONFIG, draft: DEFAULT_CONFIG }),
+      resetConfig: () => set({ config: null, draft: EMPTY_DRAFT }),
       addMessage: (m) => {
         const msg: ChatMessage = { ...m, id: newId(), createdAtMs: Date.now() };
         set((s) => ({ messages: [...s.messages, msg] }));
@@ -60,10 +89,14 @@ export const useLampStore = create<LampStore>()(
         set({ config: p, draft: p, proposal: null });
       },
       clearChat: () => set({ messages: [], proposal: null }),
+      dismissTutorial: () => set((s) => ({ tutorial: { ...s.tutorial, dismissed: true } })),
+      restartTutorial: () => set({ tutorial: INITIAL_TUTORIAL }),
+      markSimulateVisited: () => set((s) => ({ tutorial: { ...s.tutorial, simulateVisited: true } })),
+      markApplied: () => set((s) => ({ tutorial: { ...s.tutorial, applied: true } })),
     }),
     {
       name: 'lamp-config-v1',
-      version: 2,
+      version: 3,
       skipHydration: true, // rehydrated by <StoreHydrator /> after hydration, so SSR HTML (defaults) matches
       storage: createJSONStorage(() => localStorage),
       partialize: (s) => ({
@@ -71,13 +104,25 @@ export const useLampStore = create<LampStore>()(
         draft: s.draft,
         messages: s.messages,
         proposal: s.proposal,
+        tutorial: s.tutorial,
       }),
       migrate: (persisted, version) => {
+        let state = (persisted ?? {}) as Partial<LampConfigHolder>;
         if (version < 2) {
-          const config = (persisted as { config?: LampConfig } | null)?.config;
-          return { config, draft: config, messages: [], proposal: null } as never;
+          state = { config: state.config, draft: state.config, messages: [], proposal: null };
         }
-        return persisted as never;
+        if (version < 3) {
+          // An untouched DEFAULT_CONFIG was never chosen by the user: treat it as unconfigured.
+          const parsed = LampConfigSchema.safeParse(state.config);
+          const keep = parsed.success && !deepEqual(parsed.data, DEFAULT_CONFIG);
+          state = {
+            ...state,
+            config: keep ? parsed.data : null,
+            draft: keep ? state.draft : null,
+            tutorial: INITIAL_TUTORIAL,
+          };
+        }
+        return state as never;
       },
       // Persisted configs are untrusted: an invalid one falls back to the default instead of breaking /api/plan.
       merge: (persisted, current) => {
@@ -85,12 +130,14 @@ export const useLampStore = create<LampStore>()(
         const config = LampConfigSchema.safeParse(p.config);
         const draft = LampConfigSchema.safeParse(p.draft);
         const proposal = LampConfigSchema.safeParse(p.proposal);
+        const savedConfig = config.success ? config.data : null;
         return {
           ...current,
-          config: config.success ? config.data : DEFAULT_CONFIG,
-          draft: draft.success ? draft.data : config.success ? config.data : DEFAULT_CONFIG,
+          config: savedConfig,
+          draft: draft.success ? draft.data : (savedConfig ?? EMPTY_DRAFT),
           messages: Array.isArray(p.messages) ? p.messages : [],
           proposal: proposal.success ? proposal.data : null,
+          tutorial: parseTutorial(p.tutorial),
         };
       },
     },

@@ -3,6 +3,7 @@ import { act } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { hydrateRoot } from 'react-dom/client';
 import { DEFAULT_CONFIG } from '@lamp/schema';
+import { EMPTY_DRAFT, INITIAL_TUTORIAL } from '@/store/useLampStore';
 
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
@@ -25,20 +26,25 @@ describe('store hydration', () => {
     };
     localStorage.setItem(
       'lamp-config-v1',
-      JSON.stringify({ state: { config: saved, draft: saved, messages: [], proposal: null }, version: 2 }),
+      JSON.stringify({ state: { config: saved, draft: saved, messages: [], proposal: null, tutorial: INITIAL_TUTORIAL }, version: 3 }),
     );
-    const { ItemsCard } = await import('@/features/home/components/ItemsCard');
     const { StoreHydrator } = await import('@/store/StoreHydrator');
     const { useLampStore } = await import('@/store/useLampStore');
 
+    // ItemsCard still assumes a non-null config until Task 3, so use a probe that survives the unconfigured state.
+    const Probe = () => {
+      const config = useLampStore((s) => s.config);
+      return <p>{config ? config.items.map((i) => i.label).join(',') : '미설정'}</p>;
+    };
     const App = ({ hydrate }: { hydrate: boolean }) => (
       <>
         {hydrate ? <StoreHydrator /> : null}
-        <ItemsCard />
+        <Probe />
       </>
     );
     const html = renderToString(<App hydrate={false} />);
     expect(html).not.toContain('저장된물건');
+    expect(html).toContain('미설정');
 
     const container = document.createElement('div');
     container.innerHTML = html;
@@ -54,19 +60,19 @@ describe('store hydration', () => {
     await act(async () => {
       root.render(<App hydrate />);
     });
-    expect(useLampStore.getState().config.items[0].label).toBe('저장된물건');
+    expect(useLampStore.getState().config?.items[0].label).toBe('저장된물건');
     expect(container.textContent).toContain('저장된물건');
     expect(errors).toEqual([]);
   });
 
-  it('falls back to the default config when the persisted one is invalid', async () => {
+  it('falls back to unconfigured when the persisted config is invalid', async () => {
     localStorage.setItem(
       'lamp-config-v1',
-      JSON.stringify({ state: { config: { bogus: true }, draft: { bogus: true }, messages: [], proposal: null }, version: 2 }),
+      JSON.stringify({ state: { config: { bogus: true }, draft: { bogus: true }, messages: [], proposal: null, tutorial: INITIAL_TUTORIAL }, version: 3 }),
     );
     const { useLampStore } = await import('@/store/useLampStore');
     await useLampStore.persist.rehydrate();
-    expect(useLampStore.getState().config).toEqual(DEFAULT_CONFIG);
-    expect(useLampStore.getState().draft).toEqual(DEFAULT_CONFIG);
+    expect(useLampStore.getState().config).toBeNull();
+    expect(useLampStore.getState().draft).toEqual(EMPTY_DRAFT);
   });
 });

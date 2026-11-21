@@ -1,5 +1,6 @@
 import type { ZodIssue } from 'zod';
 import { LampConfigSchema, type ItemSlot, type LampConfig } from '@lamp/schema';
+import { EMPTY_DRAFT } from './emptyDraft';
 
 export function deepEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;
@@ -20,8 +21,8 @@ export function selectConfigIssues(config: LampConfig): ZodIssue[] {
   return r.success ? [] : r.error.issues;
 }
 
-export function selectIsDirty(s: { draft: LampConfig; config: LampConfig }): boolean {
-  return !deepEqual(s.draft, s.config);
+export function selectIsDirty(s: { draft: LampConfig; config: LampConfig | null }): boolean {
+  return s.config === null ? !deepEqual(s.draft, EMPTY_DRAFT) : !deepEqual(s.draft, s.config);
 }
 
 export function selectEnabledItems(config: LampConfig): ItemSlot[] {

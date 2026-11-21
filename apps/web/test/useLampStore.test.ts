@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '@lamp/schema';
-import { useLampStore } from '@/store/useLampStore';
+import { EMPTY_DRAFT, INITIAL_TUTORIAL, useLampStore } from '@/store/useLampStore';
 import { selectConfigIssues, selectEnabledItems, selectIsDirty } from '@/store/selectors';
 
 const renamed = { ...DEFAULT_CONFIG, name: '출근용' };
+const KEY = 'lamp-config-v1';
 
 describe('useLampStore', () => {
   beforeEach(() => {
@@ -11,15 +12,19 @@ describe('useLampStore', () => {
     useLampStore.getState().resetConfig();
     useLampStore.getState().clearChat();
     useLampStore.getState().setProposal(null);
+    useLampStore.getState().restartTutorial();
   });
 
-  it('starts with DEFAULT_CONFIG in both config and draft', () => {
-    expect(useLampStore.getState().config).toEqual(DEFAULT_CONFIG);
-    expect(useLampStore.getState().draft).toEqual(DEFAULT_CONFIG);
-    expect(selectIsDirty(useLampStore.getState())).toBe(false);
+  it('starts unconfigured: config null, draft EMPTY_DRAFT, not dirty', () => {
+    const s = useLampStore.getState();
+    expect(s.config).toBeNull();
+    expect(s.draft).toEqual(EMPTY_DRAFT);
+    expect(s.draft.items).toEqual([]);
+    expect(selectIsDirty(s)).toBe(false);
   });
 
   it('updateDraft leaves config untouched and marks dirty', () => {
+    useLampStore.getState().setConfig(DEFAULT_CONFIG);
     useLampStore.getState().updateDraft((c) => ({ ...c, name: '출근용' }));
     const s = useLampStore.getState();
     expect(s.draft.name).toBe('출근용');
@@ -27,35 +32,61 @@ describe('useLampStore', () => {
     expect(selectIsDirty(s)).toBe(true);
   });
 
-  it('saveDraft copies draft to config', () => {
+  it('updateDraft on an unconfigured store marks dirty vs EMPTY_DRAFT', () => {
+    useLampStore.getState().updateDraft((c) => ({ ...c, name: '출근용' }));
+    expect(selectIsDirty(useLampStore.getState())).toBe(true);
+  });
+
+  it('saveDraft refuses an invalid draft (no items) and keeps config null', () => {
+    useLampStore.getState().updateDraft((c) => ({ ...c, name: '출근용' }));
+    useLampStore.getState().saveDraft();
+    expect(useLampStore.getState().config).toBeNull();
+  });
+
+  it('saveDraft stores a valid draft', () => {
+    useLampStore.getState().updateDraft(() => DEFAULT_CONFIG);
+    useLampStore.getState().saveDraft();
+    expect(useLampStore.getState().config).toEqual(DEFAULT_CONFIG);
+    expect(selectIsDirty(useLampStore.getState())).toBe(false);
+  });
+
+  it('saveDraft copies a renamed draft to config and persists it', () => {
+    useLampStore.getState().setConfig(DEFAULT_CONFIG);
     useLampStore.getState().updateDraft((c) => ({ ...c, name: '출근용' }));
     useLampStore.getState().saveDraft();
     const s = useLampStore.getState();
-    expect(s.config.name).toBe('출근용');
+    expect(s.config?.name).toBe('출근용');
     expect(selectIsDirty(s)).toBe(false);
-    expect(JSON.parse(localStorage.getItem('lamp-config-v1') as string).state.config.name).toBe('출근용');
+    expect(JSON.parse(localStorage.getItem(KEY) as string).state.config.name).toBe('출근용');
   });
 
   it('discardDraft restores draft from config', () => {
+    useLampStore.getState().setConfig(DEFAULT_CONFIG);
     useLampStore.getState().updateDraft((c) => ({ ...c, name: '출근용' }));
     useLampStore.getState().discardDraft();
     expect(useLampStore.getState().draft).toEqual(DEFAULT_CONFIG);
     expect(selectIsDirty(useLampStore.getState())).toBe(false);
   });
 
-  it('setConfig and resetConfig set both copies', () => {
+  it('discardDraft returns to EMPTY_DRAFT when unconfigured', () => {
+    useLampStore.getState().updateDraft((c) => ({ ...c, name: 'x' }));
+    useLampStore.getState().discardDraft();
+    expect(useLampStore.getState().draft).toEqual(EMPTY_DRAFT);
+  });
+
+  it('setConfig sets both copies and resetConfig returns to unconfigured', () => {
     useLampStore.getState().setConfig(renamed);
     expect(useLampStore.getState().draft.name).toBe('출근용');
     useLampStore.getState().resetConfig();
-    expect(useLampStore.getState().config).toEqual(DEFAULT_CONFIG);
-    expect(useLampStore.getState().draft).toEqual(DEFAULT_CONFIG);
+    expect(useLampStore.getState().config).toBeNull();
+    expect(useLampStore.getState().draft).toEqual(EMPTY_DRAFT);
   });
 
   it('acceptProposal applies the proposal and clears it', () => {
     useLampStore.getState().setProposal(renamed);
     useLampStore.getState().acceptProposal();
     const s = useLampStore.getState();
-    expect(s.config.name).toBe('출근용');
+    expect(s.config?.name).toBe('출근용');
     expect(s.draft.name).toBe('출근용');
     expect(s.proposal).toBeNull();
   });
@@ -64,23 +95,84 @@ describe('useLampStore', () => {
     const m = useLampStore.getState().addMessage({ role: 'user', content: '안녕' });
     expect(m.id).toBeTruthy();
     expect(m.createdAtMs).toBeGreaterThan(0);
-    const raw = JSON.parse(localStorage.getItem('lamp-config-v1') as string);
+    const raw = JSON.parse(localStorage.getItem(KEY) as string);
     expect(raw.state.messages[0].content).toBe('안녕');
     useLampStore.getState().clearChat();
     expect(useLampStore.getState().messages).toEqual([]);
   });
 
-  it('migrates a v1 stored state to v2 with draft === config', async () => {
-    localStorage.setItem(
-      'lamp-config-v1',
-      JSON.stringify({ state: { config: renamed }, version: 1 }),
-    );
+  it('tutorial flags persist and restart clears them', () => {
+    const s = useLampStore.getState();
+    s.markSimulateVisited();
+    s.markApplied();
+    s.dismissTutorial();
+    expect(useLampStore.getState().tutorial).toEqual({ dismissed: true, simulateVisited: true, applied: true });
+    expect(JSON.parse(localStorage.getItem(KEY) as string).state.tutorial.applied).toBe(true);
+    useLampStore.getState().restartTutorial();
+    expect(useLampStore.getState().tutorial).toEqual(INITIAL_TUTORIAL);
+  });
+
+  it('migrates a v1 stored state with a changed config: kept, draft === config', async () => {
+    localStorage.setItem(KEY, JSON.stringify({ state: { config: renamed }, version: 1 }));
     await useLampStore.persist.rehydrate();
     const s = useLampStore.getState();
-    expect(s.config.name).toBe('출근용');
+    expect(s.config?.name).toBe('출근용');
     expect(s.draft).toEqual(s.config);
     expect(s.messages).toEqual([]);
     expect(s.proposal).toBeNull();
+    expect(s.tutorial).toEqual(INITIAL_TUTORIAL);
+  });
+
+  it('migrates a v2 store: a changed config is kept', async () => {
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ state: { config: renamed, draft: renamed, messages: [], proposal: null }, version: 2 }),
+    );
+    await useLampStore.persist.rehydrate();
+    const s = useLampStore.getState();
+    expect(s.config).toEqual(renamed);
+    expect(s.draft).toEqual(renamed);
+  });
+
+  it('migrates a v2 store: an untouched DEFAULT_CONFIG becomes null with EMPTY_DRAFT', async () => {
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({
+        state: { config: DEFAULT_CONFIG, draft: DEFAULT_CONFIG, messages: [], proposal: null },
+        version: 2,
+      }),
+    );
+    await useLampStore.persist.rehydrate();
+    const s = useLampStore.getState();
+    expect(s.config).toBeNull();
+    expect(s.draft).toEqual(EMPTY_DRAFT);
+  });
+
+  it('merge: invalid persisted config -> null, tutorial of wrong shape -> INITIAL_TUTORIAL', async () => {
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({
+        state: { config: { bogus: 1 }, draft: { bogus: 1 }, messages: [], proposal: null, tutorial: 'x' },
+        version: 3,
+      }),
+    );
+    await useLampStore.persist.rehydrate();
+    const s = useLampStore.getState();
+    expect(s.config).toBeNull();
+    expect(s.draft).toEqual(EMPTY_DRAFT);
+    expect(s.tutorial).toEqual(INITIAL_TUTORIAL);
+  });
+
+  it('merge: a valid v3 tutorial and config are restored', async () => {
+    const tutorial = { dismissed: true, simulateVisited: false, applied: true };
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ state: { config: renamed, draft: renamed, messages: [], proposal: null, tutorial }, version: 3 }),
+    );
+    await useLampStore.persist.rehydrate();
+    const s = useLampStore.getState();
+    expect(s.config).toEqual(renamed);
+    expect(s.tutorial).toEqual(tutorial);
   });
 });
 
