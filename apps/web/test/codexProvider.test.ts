@@ -41,11 +41,22 @@ describe('codex provider', () => {
     expect(JSON.stringify(schema)).not.toContain('$ref');
     expect(cwd.startsWith(os.tmpdir())).toBe(true);
     expect(stdin).toContain(SYSTEM_PROMPT);
-    expect(stdin).toContain('현재 설정(JSON):');
-    expect(stdin.split('현재 설정(JSON):')[1]).not.toContain('calibration');
+    expect(stdin).toContain('현재 설정: 없음');
     expect(stdin).toContain('사용자: 나는 에어팟을 자주 두고다녀');
     expect(out.assistantMessage).toBe('에어팟만 챙기도록 바꿨어요.');
     expect(LampPlanInputSchema.parse(out.planInput).items).toEqual(plan.items);
+  });
+
+  it('serializes a given config without calibration', () => {
+    const prompt = buildPrompt({ messages: [{ role: 'user', content: 'a' }], currentConfig: DEFAULT_CONFIG });
+    expect(prompt).toContain('현재 설정(JSON):');
+    expect(prompt.split('현재 설정(JSON):')[1]).not.toContain('calibration');
+  });
+
+  it('omits item names from the prompt body when config is null', () => {
+    const prompt = buildPrompt({ messages: [{ role: 'user', content: 'a' }], currentConfig: null });
+    expect(prompt).toContain('현재 설정: 없음');
+    expect(prompt.slice(prompt.indexOf('현재 설정: 없음'))).not.toContain('지갑');
   });
 
   it('cleans up its temp directory after the run', async () => {

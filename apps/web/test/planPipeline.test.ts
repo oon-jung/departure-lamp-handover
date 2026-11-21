@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CONFIG, LampPlanInputSchema } from '@lamp/schema';
-import { runPlan, FALLBACK_MESSAGE } from '@/lib/plan/pipeline';
+import { runPlan, FALLBACK_MESSAGE, FALLBACK_MESSAGE_EMPTY } from '@/lib/plan/pipeline';
 import type { PlanProvider, ProviderOutput } from '@/lib/llm/types';
 
 const good = LampPlanInputSchema.parse(DEFAULT_CONFIG);
@@ -53,5 +53,11 @@ describe('runPlan', () => {
     const { provider, propose } = fake({ assistantMessage: 'hi', planInput: null });
     expect(await runPlan(provider, req)).toEqual({ assistantMessage: 'hi', config: null, configChanged: false });
     expect(propose).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not fall back to defaults when unconfigured', async () => {
+    const { provider } = fake({ assistantMessage: 'a', planInput: bad }, { assistantMessage: 'b', planInput: bad });
+    const res = await runPlan(provider, { ...req, currentConfig: null });
+    expect(res).toEqual({ assistantMessage: FALLBACK_MESSAGE_EMPTY, config: null, configChanged: false });
   });
 });

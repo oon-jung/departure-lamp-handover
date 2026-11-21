@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { DEFAULT_CONFIG } from '@lamp/schema';
+import { describeCurrentConfig } from './planTool';
 import { getPlanTool, PLAN_TOOL_NAME, SYSTEM_PROMPT } from './claudePrompt';
 import {
   ProviderNotConfiguredError,
@@ -32,9 +32,7 @@ export type ClaudeProviderOptions = {
 };
 
 function buildMessages({ messages, currentConfig, validationFeedback }: ProviderInput) {
-  const { calibration, ...plan } = currentConfig ?? DEFAULT_CONFIG;
-  void calibration;
-  const configText = `현재 설정(JSON):\n${JSON.stringify(plan)}`;
+  const configText = describeCurrentConfig(currentConfig);
   let seenFirst = false;
   const out: Anthropic.Beta.Messages.BetaMessageParam[] = messages.map((m) => {
     if (m.role === 'user' && !seenFirst) {

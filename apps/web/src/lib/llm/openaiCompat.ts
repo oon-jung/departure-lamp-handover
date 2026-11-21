@@ -1,5 +1,4 @@
-import { DEFAULT_CONFIG } from '@lamp/schema';
-import { loadPlanToolSchema, PLAN_TOOL_NAME, SYSTEM_PROMPT } from './planTool';
+import { describeCurrentConfig, loadPlanToolSchema, PLAN_TOOL_NAME, SYSTEM_PROMPT } from './planTool';
 import type { PlanProvider, ProviderInput, ProviderOutput } from './types';
 
 export const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai';
@@ -43,9 +42,7 @@ type ChatResponse = {
 };
 
 function buildMessages({ messages, currentConfig, validationFeedback }: ProviderInput): ChatMessage[] {
-  const { calibration, ...plan } = currentConfig ?? DEFAULT_CONFIG;
-  void calibration;
-  const configText = `현재 설정(JSON):\n${JSON.stringify(plan)}`;
+  const configText = describeCurrentConfig(currentConfig);
   let seenFirst = false;
   const out: ChatMessage[] = [{ role: 'system', content: SYSTEM_PROMPT }];
   for (const m of messages) {

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG, LampPlanInputSchema } from '@lamp/schema';
-import { createStubProvider } from '@/lib/llm/stub';
+import { createStubProvider, STUB_ASK_ITEMS } from '@/lib/llm/stub';
 import { getProvider, ProviderNotConfiguredError } from '@/lib/llm';
 
 const ask = (content: string) =>
@@ -38,8 +38,14 @@ describe('stub provider', () => {
     expect(plan.timing.repeatIntervalMs).toBe(30000);
   });
 
-  it('keeps the current config when nothing matches and omits calibration', async () => {
+  it('asks for items when unconfigured and nothing is mentioned', async () => {
     const out = await ask('안녕');
+    expect(out.planInput).toBeNull();
+    expect(out.assistantMessage).toBe(STUB_ASK_ITEMS);
+  });
+
+  it('keeps the current config when configured and nothing matches, omitting calibration', async () => {
+    const out = await createStubProvider().propose({ messages: [{ role: 'user', content: '안녕' }], currentConfig: DEFAULT_CONFIG });
     expect(out.planInput).not.toHaveProperty('calibration');
     expect(LampPlanInputSchema.parse(out.planInput).items).toEqual(DEFAULT_CONFIG.items);
   });

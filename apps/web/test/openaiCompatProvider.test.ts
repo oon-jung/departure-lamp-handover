@@ -20,7 +20,7 @@ const input = { messages: [{ role: 'user' as const, content: '나는 에어팟�
 describe('openai-compatible provider', () => {
   it('posts chat/completions with bearer key, model, system prompt, tool and current config', async () => {
     const { fetchMock, provider } = mk([toolReply(plan)]);
-    await provider.propose(input);
+    await provider.propose({ ...input, currentConfig: DEFAULT_CONFIG });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(`${GEMINI_BASE_URL}/chat/completions`);
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer g-key');
@@ -34,6 +34,13 @@ describe('openai-compatible provider', () => {
     expect(body.tools[0].function.name).toBe(PLAN_TOOL_NAME);
     expect(JSON.stringify(body.tools[0].function.parameters)).not.toContain('$ref');
     expect(body.tool_choice).toBe('auto');
+  });
+  it('tells the model there is no current config when null', async () => {
+    const { fetchMock, provider } = mk([toolReply(plan)]);
+    await provider.propose(input);
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body as string);
+    expect(body.messages[1].content).toContain('현재 설정: 없음');
+    expect(body.messages[1].content).not.toContain('지갑');
   });
   it('returns tool arguments as planInput and text as assistantMessage', async () => {
     const { provider } = mk([toolReply({ ...plan, name: '에어팟 우선' }, '에어팟을 먼저 챙기도록 바꿨어요.')]);

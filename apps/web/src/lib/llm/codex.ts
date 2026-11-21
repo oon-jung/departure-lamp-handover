@@ -2,8 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DEFAULT_CONFIG } from '@lamp/schema';
-import { loadPlanToolSchema, SYSTEM_PROMPT } from './planTool';
+import { describeCurrentConfig, loadPlanToolSchema, SYSTEM_PROMPT } from './planTool';
 import type { PlanProvider, ProviderInput, ProviderOutput } from './types';
 
 type Env = Record<string, string | undefined>;
@@ -40,15 +39,13 @@ export function buildOutputSchema(): Record<string, unknown> {
 
 /** 도구 호출 대신 JSON 하나를 돌려받으므로 시스템 프롬프트와 대화를 한 텍스트로 합친다. */
 export function buildPrompt({ messages, currentConfig, validationFeedback }: ProviderInput): string {
-  const { calibration, ...plan } = currentConfig ?? DEFAULT_CONFIG;
-  void calibration;
   const lines = [
     SYSTEM_PROMPT,
     '',
     '출력 형식: 도구를 호출하거나 파일·명령을 사용하지 말고, 최종 응답으로 JSON 객체 하나만 출력합니다.',
     '{"assistantMessage": <사용자에게 보이는 한국어 답변>, "planInput": <전체 LampPlanInput 또는 설정 변경이 없으면 null>}',
     '',
-    `현재 설정(JSON):\n${JSON.stringify(plan)}`,
+    describeCurrentConfig(currentConfig),
     '',
     '대화:',
     ...messages.map((m) => `${m.role === 'user' ? '사용자' : '도우미'}: ${m.content}`),

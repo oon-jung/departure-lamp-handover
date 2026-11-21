@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CONFIG, LampPlanInputSchema } from '@lamp/schema';
 import { getProvider } from '@/lib/llm';
-import { FALLBACK_MESSAGE } from '@/lib/plan/pipeline';
+import { FALLBACK_MESSAGE, FALLBACK_MESSAGE_EMPTY } from '@/lib/plan/pipeline';
 import { POST } from '@/app/api/plan/route';
 import { planLimiter } from '@/lib/rateLimit';
 import { PlanResponseSchema } from '@/lib/planRequest';
@@ -109,8 +109,18 @@ describe('POST /api/plan', () => {
     expect(res.status).toBe(502);
     const body = await res.json();
     expect(body.error).toBe('provider_failed');
+    expect(body).toEqual({ error: 'provider_failed', config: null, assistantMessage: FALLBACK_MESSAGE_EMPTY });
+    spy.mockRestore();
+  });
+
+  it('returns 502 with the default-based fallback when a config exists', async () => {
+    vi.stubEnv('LLM_PROVIDER', 'claude');
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await call({ messages: [{ role: 'user', content: '안녕' }], currentConfig: DEFAULT_CONFIG });
+    expect(res.status).toBe(502);
+    const body = await res.json();
     expect(body.config.items).toHaveLength(3);
-    expect(typeof body.assistantMessage).toBe('string');
+    expect(body.assistantMessage).toBe(FALLBACK_MESSAGE);
     spy.mockRestore();
   });
 

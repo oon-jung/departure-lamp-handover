@@ -1,8 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import type { LampConfig } from '@lamp/schema';
 
 export const PLAN_TOOL_NAME = 'propose_lamp_plan';
+
+/** 모델에게 보여 줄 현재 설정 설명. 설정이 없으면(처음 사용) 기본 물건을 지어내지 않도록 명시한다. */
+export function describeCurrentConfig(currentConfig: LampConfig | null): string {
+  if (currentConfig === null) {
+    return '현재 설정: 없음(처음 설정입니다. 사용자가 말한 물건만으로 새 설정을 만듭니다.)';
+  }
+  const { calibration, ...plan } = currentConfig;
+  void calibration;
+  return `현재 설정(JSON):\n${JSON.stringify(plan)}`;
+}
 
 const SCHEMA_FILE = 'lamp-plan-input.schema.json';
 

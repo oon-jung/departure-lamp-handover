@@ -8,6 +8,8 @@ const KNOWN_ITEMS: Record<Exclude<ItemId, 'custom'>, { keywords: string[]; label
   umbrella: { keywords: ['우산', 'umbrella'], label: '우산', oledLabel: 'Umbrella' },
   earbuds: { keywords: ['에어팟', '이어폰', '이어버드', 'earbuds', 'airpods'], label: '에어팟', oledLabel: 'Earbuds' },
 };
+/** 설정도 없고 물건 언급도 없을 때의 되묻기. */
+export const STUB_ASK_ITEMS = '어떤 물건을 자주 잊으시나요? 예: 지갑, 열쇠, 우산, 에어팟';
 const QUIET = ['조용', '은은', '작게'];
 const STRONG = ['확실', '강하게', '크게'];
 const FAST = ['빨리', '자주'];
@@ -41,11 +43,15 @@ function reorderItems(base: ItemSlot[], mentioned: Exclude<ItemId, 'custom'>[]):
 }
 
 function propose({ messages, currentConfig }: ProviderInput): ProviderOutput {
-  const base: LampConfig = currentConfig ?? DEFAULT_CONFIG;
   const last = [...messages].reverse().find((m) => m.role === 'user');
   const text = (last?.content ?? '').toLowerCase();
 
   const mentioned = mentionedIds(text).slice(0, 3);
+  if (currentConfig === null && mentioned.length === 0) {
+    return { assistantMessage: STUB_ASK_ITEMS, planInput: null };
+  }
+  // 설정이 없으면 동작·타이밍만 기본값을 기반으로 하고, 물건은 언급분으로만 채운다.
+  const base: LampConfig = currentConfig ?? DEFAULT_CONFIG;
   const items = reorderItems(base.items, mentioned);
 
   const intensity = hasAny(text, QUIET) ? 'low' : hasAny(text, STRONG) ? 'high' : null;

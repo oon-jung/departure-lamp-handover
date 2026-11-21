@@ -2,7 +2,7 @@ import { PlanRequestSchema, type PlanResponse } from '@/lib/planRequest';
 import { clientIp } from '@/lib/clientIp';
 import { planLimiter } from '@/lib/rateLimit';
 import { getProvider } from '@/lib/llm';
-import { FALLBACK_MESSAGE, fallbackConfig, runPlan } from '@/lib/plan/pipeline';
+import { fallbackResponse, runPlan } from '@/lib/plan/pipeline';
 
 export async function POST(req: Request): Promise<Response> {
   const limit = planLimiter.check(clientIp(req));
@@ -30,12 +30,13 @@ export async function POST(req: Request): Promise<Response> {
     const body: PlanResponse = await runPlan(getProvider(), parsed.data);
     return Response.json(body);
   } catch (err) {
+    const fallback = fallbackResponse(parsed.data.currentConfig);
     console.error('[api/plan] provider failed:', err instanceof Error ? err.name : 'unknown');
     return Response.json(
       {
         error: 'provider_failed',
-        config: fallbackConfig(parsed.data.currentConfig),
-        assistantMessage: FALLBACK_MESSAGE,
+        config: fallback.config,
+        assistantMessage: fallback.assistantMessage,
       },
       { status: 502 },
     );

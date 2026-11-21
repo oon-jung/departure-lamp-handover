@@ -52,6 +52,14 @@ describe('claude provider', () => {
     expect(params.betas).toContain('server-side-fallback-2026-07-01');
   });
 
+  it('tells the model there is no current config when null', async () => {
+    const { client: c, create } = client(toolUseResponse(planFromDefault));
+    await createClaudeProvider({ client: c, env }).propose({ messages: [{ role: 'user', content: '에어팟' }], currentConfig: null });
+    const text: string = create.mock.calls[0][0].messages[0].content[0].text;
+    expect(text).toContain('현재 설정: 없음');
+    expect(text).not.toContain('지갑');
+  });
+
   it('returns the tool input as planInput and the text as assistantMessage', async () => {
     const plan = { ...planFromDefault, timing: { ...planFromDefault.timing, repeatIntervalMs: 8000 } };
     const { client: c } = client(toolUseResponse(plan));
