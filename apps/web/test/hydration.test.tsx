@@ -26,7 +26,7 @@ describe('store hydration', () => {
     };
     localStorage.setItem(
       'lamp-config-v1',
-      JSON.stringify({ state: { config: saved, draft: saved, messages: [], proposal: null, tutorial: INITIAL_TUTORIAL }, version: 3 }),
+      JSON.stringify({ state: { config: saved, draft: saved, messages: [], proposal: null, tutorial: INITIAL_TUTORIAL }, version: 4 }),
     );
     const { StoreHydrator } = await import('@/store/StoreHydrator');
     const { useLampStore } = await import('@/store/useLampStore');
@@ -87,7 +87,7 @@ describe('store hydration', () => {
   it('falls back to unconfigured when the persisted config is invalid', async () => {
     localStorage.setItem(
       'lamp-config-v1',
-      JSON.stringify({ state: { config: { bogus: true }, draft: { bogus: true }, messages: [], proposal: null, tutorial: INITIAL_TUTORIAL }, version: 3 }),
+      JSON.stringify({ state: { config: { bogus: true }, draft: { bogus: true }, messages: [], proposal: null, tutorial: INITIAL_TUTORIAL }, version: 4 }),
     );
     const { useLampStore } = await import('@/store/useLampStore');
     await useLampStore.persist.rehydrate();

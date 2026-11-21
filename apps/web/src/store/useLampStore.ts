@@ -7,12 +7,19 @@ import { deepEqual } from './selectors';
 export { EMPTY_DRAFT };
 
 export interface TutorialState {
+  /** 환영 팝업에서 "시작하기"를 눌렀다. false면 환영 팝업이 뜬다. */
+  started: boolean;
   dismissed: boolean;
   simulateVisited: boolean;
   applied: boolean;
 }
 
-export const INITIAL_TUTORIAL: TutorialState = { dismissed: false, simulateVisited: false, applied: false };
+export const INITIAL_TUTORIAL: TutorialState = {
+  started: false,
+  dismissed: false,
+  simulateVisited: false,
+  applied: false,
+};
 
 function parseTutorial(v: unknown): TutorialState {
   if (typeof v !== 'object' || v === null) return INITIAL_TUTORIAL;
@@ -20,7 +27,12 @@ function parseTutorial(v: unknown): TutorialState {
   if (typeof t.dismissed !== 'boolean' || typeof t.simulateVisited !== 'boolean' || typeof t.applied !== 'boolean') {
     return INITIAL_TUTORIAL;
   }
-  return { dismissed: t.dismissed, simulateVisited: t.simulateVisited, applied: t.applied };
+  return {
+    started: t.started === true,
+    dismissed: t.dismissed,
+    simulateVisited: t.simulateVisited,
+    applied: t.applied,
+  };
 }
 
 export interface ChatMessage {
@@ -45,6 +57,7 @@ interface LampStore {
   setProposal(c: LampConfig | null): void;
   acceptProposal(): void;
   clearChat(): void;
+  startTutorial(): void;
   dismissTutorial(): void;
   restartTutorial(): void;
   markSimulateVisited(): void;
@@ -89,6 +102,7 @@ export const useLampStore = create<LampStore>()(
         set({ config: p, draft: p, proposal: null });
       },
       clearChat: () => set({ messages: [], proposal: null }),
+      startTutorial: () => set((s) => ({ tutorial: { ...s.tutorial, started: true } })),
       dismissTutorial: () => set((s) => ({ tutorial: { ...s.tutorial, dismissed: true } })),
       restartTutorial: () => set({ tutorial: INITIAL_TUTORIAL }),
       markSimulateVisited: () => set((s) => ({ tutorial: { ...s.tutorial, simulateVisited: true } })),
@@ -96,7 +110,7 @@ export const useLampStore = create<LampStore>()(
     }),
     {
       name: 'lamp-config-v1',
-      version: 3,
+      version: 4,
       skipHydration: true, // rehydrated by <StoreHydrator /> after hydration, so SSR HTML (null config, EMPTY_DRAFT) matches
       storage: createJSONStorage(() => localStorage),
       partialize: (s) => ({
@@ -122,6 +136,10 @@ export const useLampStore = create<LampStore>()(
             // Long-time users with a kept config skip the first-run welcome.
             tutorial: keep ? { ...INITIAL_TUTORIAL, dismissed: true } : INITIAL_TUTORIAL,
           };
+        }
+        if (version < 4) {
+          // Chats and proposals made under the old rules (default items auto-filled) must not resurface.
+          state = { ...state, messages: [], proposal: null, tutorial: { ...parseTutorial(state.tutorial), started: false } };
         }
         return state as never;
       },

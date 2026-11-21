@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { LampConfig } from '@lamp/schema';
 import dynamic from 'next/dynamic';
 import { Button } from '@/components/ui/Button';
@@ -49,8 +49,8 @@ export function SimulatePanel() {
 }
 
 function ConfiguredSimulate({ draft }: { draft: LampConfig }) {
+  // 튜토리얼 3단계는 화면을 열기만 해서는 끝나지 않는다. 재생·상황 버튼을 실제로 눌러야 한다.
   const markSimulateVisited = useLampStore((s) => s.markSimulateVisited);
-  useEffect(() => markSimulateVisited(), [markSimulateVisited]);
   const saveDraft = useLampStore((s) => s.saveDraft);
   const dirty = useLampStore(selectIsDirty);
   const player = useTimelinePlayer(draft);
@@ -86,7 +86,10 @@ function ConfiguredSimulate({ draft }: { draft: LampConfig }) {
             tMs={player.tMs}
             endMs={player.timeline.endMs}
             state={player.state}
-            onToggle={player.toggle}
+            onToggle={() => {
+              markSimulateVisited();
+              player.toggle();
+            }}
             zoomed={zoomed}
             onZoom={() => setZoomed((z) => !z)}
             autoRotate={autoRotate}
@@ -97,14 +100,24 @@ function ConfiguredSimulate({ draft }: { draft: LampConfig }) {
           <Card className="flex flex-col gap-3">
             <h2 className="text-xl font-bold">상황 테스트</h2>
             <ScenarioButtons
-              onPress={(id) => (id === 'reset' ? player.reset() : player.inject(id))}
+              onPress={(id) => {
+                if (id === 'reset') {
+                  player.reset();
+                  return;
+                }
+                markSimulateVisited();
+                player.inject(id);
+              }}
             />
           </Card>
           <Card className="flex flex-col gap-3">
             <h2 className="text-xl font-bold">프리셋 재생</h2>
             <ScenarioPicker
               value={player.isSandbox ? null : player.scenario.id}
-              onPlay={player.loadScenario}
+              onPlay={(id) => {
+                markSimulateVisited();
+                player.loadScenario(id);
+              }}
             />
           </Card>
         </div>

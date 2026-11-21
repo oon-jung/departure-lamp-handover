@@ -40,23 +40,30 @@
 - persist `version: 3`, `partialize`에 `tutorial` 추가. `migrate(v<3)`: 저장된 `config`가 유효하고 `DEFAULT_CONFIG`와 deepEqual이 아니면 유지, 같으면(손대지 않은 기본값) `null`로 바꾼다. `merge`: `config` 파싱 실패/없음 → `null`; `draft` 파싱 실패 → `config ?? EMPTY_DRAFT`; `tutorial` 형태가 맞지 않으면 초기값.
 - `useHydrated()` 훅(`src/store/useHydrated.ts`): `useLampStore.persist.hasHydrated()`를 `onFinishHydration`으로 구독. 빈 상태를 그리는 컴포넌트는 수화 전에 `bg-soft` 스켈레톤을 그려 기존 방문자에게 "없어요"가 깜빡이지 않게 한다.
 
-### 5.2 첫 실행 안내 (`features/home/components/FirstRunGuide.tsx`)
+### 5.2 튜토리얼 코치 (`features/tutorial/components/TutorialCoach.tsx`, 2026-11-22 개정)
 
-홈 상단, 제목 블록 아래. 표시 조건: 수화 완료 && `!tutorial.dismissed` && 네 단계 중 미완료가 있음.
+> 개정 사유: 홈 상단 체크리스트 카드는 "팝업처럼 떠서 실제 행위를 해야만 넘어가는" 요구와 달라 폐기했다.
+
+`AppShell`에 마운트되어 모든 화면(`/login` 제외)에 뜬다. 표시 조건: 수화 완료 && `!tutorial.dismissed`.
+
+1. **환영 팝업(모달 `Dialog`)** — `tutorial.started === false`일 때. 제목 "처음 오셨네요", 네 단계 목록, "시작하기"(`startTutorial()` + `/chat` 이동), "건너뛰기"(`dismissTutorial()`). Escape도 건너뛰기.
+2. **코치 카드(비모달, 화면 아래 고정)** — `started` 이후. "튜토리얼 N / 4", 현재 단계 제목과 해야 할 행동 한 문장, 다른 화면에 있으면 이동 버튼(1·2→`/chat`, 3→`/simulate`, 4→`/apply`). **"다음" 버튼은 없다.** `AppShell`은 카드가 버튼을 가리지 않도록 본문 아래 여백을 둔다(`useTutorialCoachActive()`).
+3. **완료 카드** — 네 단계 모두 완료 시 "네 단계를 모두 마쳤어요" + "닫기"(`dismissTutorial()`).
 
 ```
-┌ 처음 오셨네요. 네 단계면 끝나요 ─────────────────┐
-│ ● 1 자주 잊는 물건 말하기          [대화 시작]     │
-│ ○ 2 추천 설정 확인하고 적용                        │
-│ ○ 3 미리보기에서 램프 동작 보기                    │
-│ ○ 4 램프에 보내기 (소유자)                         │
-└──────────────────────────────── 건너뛰기 ──────┘
+┌ ● 튜토리얼 2 / 4                       건너뛰기 ┐
+│ 추천 설정 적용하기                                │
+│ 추천 카드에서 물건과 순서를 확인하고 "이 설정 적용"을 │
+│ 눌러 주세요. 마음에 안 들면 다시 말해도 돼요.         │
+│                                   [추천 보기]     │
+└──────────────────────────────────────────────┘
 ```
 
-- 완료 판정(파생): 1 = `messages`에 user 메시지 있음 · 2 = `config !== null` · 3 = `tutorial.simulateVisited` · 4 = `tutorial.applied`. 완료 단계는 ✓, 첫 미완료 단계가 "현재"로 강조되며 그 단계의 행동 버튼만 보인다(1→`/chat`, 2→`/chat`(추천 카드 "이 설정 적용"), 3→`/simulate`, 4→`/apply`).
-- 닫힘: 네 단계 모두 완료되면 사라진다. "건너뛰기" → `dismissTutorial()`.
-- 다시 보기: 홈 하단 `text-muted` 링크 버튼 "튜토리얼 다시 보기" → `restartTutorial()` (카드가 숨겨져 있을 때만 표시).
-- 완료 기록 지점: `SimulatePanel`이 물건이 있는 설정으로 렌더링될 때 `markSimulateVisited()`; `ApplySteps.onSent`에서 `markApplied()`.
+- 완료 판정(파생, `features/tutorial/lib/tutorialSteps.ts`): 1 = `proposal !== null || config !== null`(메시지를 보내는 것만으로는 안 되고 추천이 도착해야 함) · 2 = `config !== null` · 3 = `tutorial.simulateVisited` · 4 = `tutorial.applied`. `currentTutorialStep()`은 첫 미완료 단계, 모두 완료면 `null`.
+- 기록 지점: `SimulatePanel`에서 재생/상황 버튼/프리셋 재생을 **실제로 누를 때** `markSimulateVisited()`(화면을 열기만 해서는 안 됨); `ApplySteps.onSent`에서 `markApplied()`.
+- 4단계 예외: 램프가 없는 방문자를 위해 "여기서 마치기"(`dismissTutorial()`)를 둔다.
+- 다시 보기: 홈 하단 "튜토리얼 다시 보기" → `restartTutorial()`(`started` 포함 초기화 → 환영 팝업부터). `tutorial.dismissed`일 때만 보인다.
+- 스토어: `tutorial.started: boolean` 추가, `startTutorial()`. persist `version: 4`. `migrate(v<4)`: `messages: []`, `proposal: null`(옛 규칙으로 만든 추천이 되살아나 "지갑→열쇠→우산"으로 보이던 문제), `tutorial.started = false`.
 
 ### 5.3 빈 상태 화면
 

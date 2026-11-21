@@ -115,14 +115,18 @@ describe('SimulatePanel unconfigured', () => {
     expect(screen.queryByText('먼저 설정을 만들어 주세요')).toBeNull();
   });
 
-  it('marks simulateVisited when rendering a configured draft', () => {
-    expect(useLampStore.getState().tutorial.simulateVisited).toBe(false);
+  it('marks simulateVisited only when the user plays or injects, not on render', () => {
     render(<SimulatePanel />);
+    expect(useLampStore.getState().tutorial.simulateVisited).toBe(false);
+    act(() => click('열쇠 누락'));
     expect(useLampStore.getState().tutorial.simulateVisited).toBe(true);
   });
 });
 
 describe('설정 수정 navigation guard', () => {
+  // The tutorial coach is also a dialog; these tests look for the unsaved-changes one.
+  beforeEach(() => useLampStore.getState().dismissTutorial());
+
   const renderShell = () =>
     render(
       <AppShell title="나의 현관">

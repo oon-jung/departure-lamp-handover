@@ -106,7 +106,8 @@ describe('useLampStore', () => {
     s.markSimulateVisited();
     s.markApplied();
     s.dismissTutorial();
-    expect(useLampStore.getState().tutorial).toEqual({ dismissed: true, simulateVisited: true, applied: true });
+    s.startTutorial();
+    expect(useLampStore.getState().tutorial).toEqual({ started: true, dismissed: true, simulateVisited: true, applied: true });
     expect(JSON.parse(localStorage.getItem(KEY) as string).state.tutorial.applied).toBe(true);
     useLampStore.getState().restartTutorial();
     expect(useLampStore.getState().tutorial).toEqual(INITIAL_TUTORIAL);
@@ -165,16 +166,40 @@ describe('useLampStore', () => {
     expect(s.tutorial).toEqual(INITIAL_TUTORIAL);
   });
 
-  it('merge: a valid v3 tutorial and config are restored', async () => {
+  it('merge: a valid v4 tutorial and config are restored; a missing started flag reads as false', async () => {
     const tutorial = { dismissed: true, simulateVisited: false, applied: true };
     localStorage.setItem(
       KEY,
-      JSON.stringify({ state: { config: renamed, draft: renamed, messages: [], proposal: null, tutorial }, version: 3 }),
+      JSON.stringify({ state: { config: renamed, draft: renamed, messages: [], proposal: null, tutorial }, version: 4 }),
     );
     await useLampStore.persist.rehydrate();
     const s = useLampStore.getState();
     expect(s.config).toEqual(renamed);
-    expect(s.tutorial).toEqual(tutorial);
+    expect(s.tutorial).toEqual({ ...tutorial, started: false });
+  });
+
+  it('migrates a v3 store: stale chat and proposal are dropped, config kept, welcome popup re-armed', async () => {
+    const staleProposal = { ...DEFAULT_CONFIG, name: '옛 추천' };
+    const tutorial = { started: true, dismissed: false, simulateVisited: true, applied: false };
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({
+        state: {
+          config: renamed,
+          draft: renamed,
+          messages: [{ id: '1', role: 'user', content: '에어팟', createdAtMs: 0 }],
+          proposal: staleProposal,
+          tutorial,
+        },
+        version: 3,
+      }),
+    );
+    await useLampStore.persist.rehydrate();
+    const s = useLampStore.getState();
+    expect(s.config).toEqual(renamed);
+    expect(s.messages).toEqual([]);
+    expect(s.proposal).toBeNull();
+    expect(s.tutorial).toEqual({ ...tutorial, started: false });
   });
 });
 
