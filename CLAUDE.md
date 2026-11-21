@@ -66,7 +66,7 @@ FULL=1 tools/check.sh # 위에 pio run -e esp32dev(ESP32 컴파일) 추가
 - 시간 단위는 항상 `Ms` 접미사, 각도는 `Deg` 접미사 또는 주석.
 - C++: `PascalCase` 클래스, `camelCase` 함수, 멤버는 `trailing_`.
 - UI 카피와 채팅은 한국어. OLED 문자열(`oledLabel`)은 ASCII만 쓴다 (Adafruit_SSD1306 기본 폰트).
-- 환경변수: `LLM_PROVIDER`(기본 `stub`), `OWNER_PASSWORD_HASH`, `AUTH_COOKIE_SECRET`(32자 이상), `PLAN_DAILY_CAP`, `NEXT_PUBLIC_DEFAULT_TRANSPORT=serial|mock`(http는 Stretch), `NODE_ENV`. LLM 키는 서버 전용이다. `LLM_PROVIDER=stub|claude|gemini|ollama`. claude는 `ANTHROPIC_API_KEY`, gemini는 `GEMINI_API_KEY`(둘 다 서버 전용), ollama는 `OLLAMA_BASE_URL`(기본 localhost:11434/v1). `LLM_MODEL`은 공통. `OPENAI_API_KEY`는 읽지 않는다.
+- 환경변수: `LLM_PROVIDER`(기본 `stub`), `OWNER_PASSWORD_HASH`, `AUTH_COOKIE_SECRET`(32자 이상), `PLAN_DAILY_CAP`, `NEXT_PUBLIC_DEFAULT_TRANSPORT=serial|mock`(http는 Stretch), `NODE_ENV`. LLM 키는 서버 전용이다. `LLM_PROVIDER=stub|claude|codex|gemini|ollama`. claude는 `ANTHROPIC_API_KEY`, gemini는 `GEMINI_API_KEY`(둘 다 서버 전용), codex는 키 없이 Codex CLI(ChatGPT 구독 로그인, 기본 모델 `gpt-6.2-astra`, `CODEX_BIN`)를 서버에서 실행, ollama는 `OLLAMA_BASE_URL`(기본 localhost:11434/v1). `LLM_MODEL`은 공통. `OPENAI_API_KEY`는 읽지 않는다.
 
 ## TDD
 

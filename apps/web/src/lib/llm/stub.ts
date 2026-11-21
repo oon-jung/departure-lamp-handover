@@ -1,7 +1,7 @@
 import { DEFAULT_CONFIG, type ItemId, type ItemSlot, type LampConfig } from '@lamp/schema';
 import type { PlanProvider, ProviderInput, ProviderOutput } from './types';
 
-/** 스텁이 알아듣는 물건. 받침판은 3개뿐이라 새 물건은 언급되지 않은 물건의 자리를 가져간다. */
+/** 스텁이 알아듣는 물건. 말한 물건만 받침판에 올린다(최대 3개). */
 const KNOWN_ITEMS: Record<Exclude<ItemId, 'custom'>, { keywords: string[]; label: string; oledLabel: string }> = {
   wallet: { keywords: ['지갑', 'wallet'], label: '지갑', oledLabel: 'Wallet' },
   keys: { keywords: ['열쇠', '키', 'keys'], label: '열쇠', oledLabel: 'Keys' },
@@ -28,24 +28,16 @@ function mentionedIds(text: string): Exclude<ItemId, 'custom'>[] {
 }
 
 /**
- * 언급된 물건을 앞에 두고 나머지는 기존 순서를 지킨다. 아직 받침판에 없는 물건은
- * 언급되지 않은 물건 중 우선순위가 가장 낮은 것의 받침판(switchIndex)을 가져간다.
+ * 사용자가 말한 물건만 받침판에 올린다(말한 순서 = 우선순위, switchIndex 0부터).
+ * 아무 물건도 말하지 않았으면 기존 받침판을 그대로 둔다.
  */
 function reorderItems(base: ItemSlot[], mentioned: Exclude<ItemId, 'custom'>[]): ItemSlot[] {
-  const unmentioned = base.filter((i) => !mentioned.includes(i.id as Exclude<ItemId, 'custom'>));
-  const first: ItemSlot[] = [];
-  for (const id of mentioned) {
+  if (!mentioned.length) return base;
+  return mentioned.map((id, switchIndex) => {
     const existing = base.find((i) => i.id === id);
-    if (existing) {
-      first.push(existing);
-      continue;
-    }
-    const victim = unmentioned.pop();
-    if (!victim) break; // 받침판이 모두 언급된 물건으로 찼다
     const { label, oledLabel } = KNOWN_ITEMS[id];
-    first.push({ id, label, oledLabel, enabled: true, switchIndex: victim.switchIndex });
-  }
-  return [...first, ...unmentioned];
+    return { id, label: existing?.label ?? label, oledLabel: existing?.oledLabel ?? oledLabel, enabled: true, switchIndex: switchIndex as 0 | 1 | 2 };
+  });
 }
 
 function propose({ messages, currentConfig }: ProviderInput): ProviderOutput {
@@ -53,7 +45,7 @@ function propose({ messages, currentConfig }: ProviderInput): ProviderOutput {
   const last = [...messages].reverse().find((m) => m.role === 'user');
   const text = (last?.content ?? '').toLowerCase();
 
-  const mentioned = mentionedIds(text);
+  const mentioned = mentionedIds(text).slice(0, 3);
   const items = reorderItems(base.items, mentioned);
 
   const intensity = hasAny(text, QUIET) ? 'low' : hasAny(text, STRONG) ? 'high' : null;
@@ -76,9 +68,7 @@ function propose({ messages, currentConfig }: ProviderInput): ProviderOutput {
   };
 
   const changes: string[] = [];
-  const added = mentioned.filter((id) => !base.items.some((i) => i.id === id));
-  if (added.length) changes.push(`${added.map((id) => KNOWN_ITEMS[id].label).join(', ')}을(를) 받침판에 추가하고`);
-  if (mentioned.length) changes.push(`${mentioned.map((id) => KNOWN_ITEMS[id].label).join(', ')}을(를) 먼저 챙기도록`);
+  if (mentioned.length) changes.push(`받침판을 ${mentioned.map((id) => KNOWN_ITEMS[id].label).join(' → ')} 순서로 챙기도록`);
   if (intensity) changes.push(intensity === 'low' ? '동작을 은은하게' : '동작을 확실하게');
   if (repeatIntervalMs) changes.push(`${repeatIntervalMs / 1000}초마다 다시 알려 주도록`);
   const summary = changes.length ? `${changes.join(', ')} 바꿨어요.` : '기본 설정을 그대로 제안드려요.';

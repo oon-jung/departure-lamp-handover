@@ -1,6 +1,6 @@
 # 출발 도우미 램프 웹
 
-자연어로 램프 설정을 제안받고, 설정을 편집·저장한 뒤 소유자가 USB로 램프에 적용하는 Next.js 앱이다. LLM은 기본 `stub`이며 `LLM_PROVIDER=claude|gemini|ollama`로 Claude, Gemini(무료 등급), 로컬 Ollama를 쓸 수 있다(`openai`는 미구현으로 `/api/plan`이 502를 반환한다). `/simulate`는 3D 가상 램프로 동작을 확인하는 화면이다.
+자연어로 램프 설정을 제안받고, 설정을 편집·저장한 뒤 소유자가 USB로 램프에 적용하는 Next.js 앱이다. LLM은 기본 `stub`이며 `LLM_PROVIDER=claude|codex|gemini|ollama`로 Claude, GPT(ChatGPT 구독의 Codex CLI), Gemini(무료 등급), 로컬 Ollama를 쓸 수 있다(`openai`는 미구현으로 `/api/plan`이 502를 반환한다). `/simulate`는 3D 가상 램프로 동작을 확인하는 화면이다.
 
 ## 로컬 실행
 
@@ -25,11 +25,12 @@ pnpm --filter web dev
 
 | 변수 | 설정 |
 |------|------|
-| `LLM_PROVIDER` | `stub`(기본) · `claude` · `gemini` · `ollama` |
+| `LLM_PROVIDER` | `stub`(기본) · `claude` · `codex` · `gemini` · `ollama` |
+| `CODEX_BIN` | `LLM_PROVIDER=codex`일 때 실행 파일 경로, 기본 `codex`(PATH) |
 | `ANTHROPIC_API_KEY` | `LLM_PROVIDER=claude`일 때 필수, 서버 전용, 로그·응답에 싣지 않음 |
 | `GEMINI_API_KEY` | `LLM_PROVIDER=gemini`일 때 필수, 서버 전용, 로그·응답에 싣지 않음 |
 | `OLLAMA_BASE_URL` | `LLM_PROVIDER=ollama`일 때 사용, 기본 `http://localhost:11434/v1` |
-| `LLM_MODEL` | 모든 공급자 공통 모델 덮어쓰기. 기본: claude `claude-opus-5-5`, gemini `gemini-3.1-flash-lite`, ollama `qwen3:8b` |
+| `LLM_MODEL` | 모든 공급자 공통 모델 덮어쓰기. 기본: claude `claude-opus-5-5`, codex `gpt-6.2-astra`, gemini `gemini-3.1-flash-lite`, ollama `qwen3:8b` |
 | `OWNER_PASSWORD_HASH` | 소유자 비밀번호의 bcrypt 해시 |
 | `AUTH_COOKIE_SECRET` | 32자 이상의 무작위 문자열 |
 | `PLAN_DAILY_CAP` | `/api/plan` 인스턴스 전체 일일 상한, 기본 `2000` |
@@ -54,7 +55,9 @@ OWNER_PASSWORD_HASH=\$2b\$10\$...
 
 `apps/web/.env.local`에 `LLM_PROVIDER=claude`와 `ANTHROPIC_API_KEY=...`를 넣고 개발 서버를 재시작한다. 공개 모드에서는 요청 제한(아래 "요청 제한")과 토큰 비용에 주의한다. 키가 없으면 로그인 503이 아니라 `/api/plan`이 502와 기본 설정 폴백을 돌려준다.
 
-## 무료 공급자 (Gemini · Ollama)
+## 무료 공급자 (Codex · Gemini · Ollama)
+
+**Codex (ChatGPT 구독)**: 서버 PC에 Codex CLI가 설치되고 `codex login`이 되어 있으면 키 없이 GPT를 쓴다. `LLM_PROVIDER=codex`로 설정하면 `/api/plan`이 `codex exec -m gpt-6.2-astra`를 읽기 전용 샌드박스·임시 폴더·`--ephemeral`로 실행하고 `--output-schema`로 JSON 답만 받는다. 호출당 10~20초. 로컬 시연 전용이며 배포 서버에는 codex가 없으니 gemini를 쓴다. Orca 터미널처럼 존재하지 않는 `CODEX_HOME`이 넘어오면 어댑터가 그 변수를 지운다.
 
 둘 다 OpenAI 호환 어댑터(`src/lib/llm/openaiCompat.ts`)를 쓰며 요청·응답 계약과 도구 스키마는 Claude와 같다. 모델 변경은 공통 `LLM_MODEL`로 한다.
 

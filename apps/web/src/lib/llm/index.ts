@@ -1,4 +1,5 @@
 import { createClaudeProvider } from './claude';
+import { createCodexProvider } from './codex';
 import {
   createOpenAiCompatProvider,
   GEMINI_BASE_URL,
@@ -17,6 +18,7 @@ export function getProvider(env: Record<string, string | undefined> = process.en
   const id = env.LLM_PROVIDER?.trim() || 'stub';
   if (id === 'stub') return createStubProvider();
   if (id === 'claude') return createClaudeProvider({ env });
+  if (id === 'codex') return createCodexProvider({ model: env.LLM_MODEL, bin: env.CODEX_BIN, env });
   if (id === 'gemini') {
     const apiKey = env.GEMINI_API_KEY?.trim();
     if (!apiKey) throw new ProviderNotConfiguredError('gemini');

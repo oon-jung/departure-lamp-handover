@@ -6,7 +6,7 @@
 > **Version**: 0.6.0
 > **Author**: Claude (팀 기획 자료 기반)
 > **Date**: 2026-11-21
-> **Status**: Draft (0.6 개정: 무료 LLM 공급자 Gemini·Ollama 추가(D6), 팀 승인 대기)
+> **Status**: Draft (0.7 개정: Codex CLI 공급자(D7)와 '말한 물건만' 규칙 추가, 팀 승인 대기)
 > **UI 기준**: Figma `출발 도우미 램프 · Product UX / Prototype` — 대응표 [ui/figma-wireframe-map.md](../ui/figma-wireframe-map.md)
 > **Gap 분석**: [departure-assistant-lamp.analysis.md](../../03-analysis/departure-assistant-lamp.analysis.md) (Foundation 완료 시점, 전체 68 % / Foundation 범위 92 %)
 > **Planning Doc**: [departure-assistant-lamp.plan.md](../../01-plan/features/departure-assistant-lamp.plan.md)
@@ -301,6 +301,8 @@ Response (200):
 구현: 요청·응답 계약(위)과 도구 스키마는 공급자와 무관하게 고정한다. 시스템 프롬프트에 역할·제약(슬롯 3개, 모션 3종, 단위 ms, `oledLabel`은 ASCII), 도구 `propose_lamp_plan`의 입력 스키마는 `packages/lamp-schema/schema/lamp-plan-input.schema.json` — **calibration은 도구 스키마에 없다**(§3.1). 서버는 도구 입력을 zod로 검증 → `currentConfig.calibration ?? DEFAULT.calibration`과 병합(`mergePlanIntoConfig`) → 전체 LampConfig를 다시 검증해 반환. 검증 실패 시 에러를 모델에 돌려 1회 재시도; 그래도 실패면 `DEFAULT_CONFIG` + 안내 문구. 대화 언어는 §5.4의 결정을 따른다.
 
 **LLM 공급자 (2026-11-21 결정, §11.1 D5)**: Claude Messages API(`@anthropic-ai/sdk`), 기본 모델 `claude-opus-5-5`(`LLM_MODEL`로 변경), 어댑터 `src/lib/llm/claude.ts`. 도구 `propose_lamp_plan`(입력 스키마 = `lamp-plan-input.schema.json`, `tool_choice: auto`), `output_config.effort: medium`, 서버 측 폴백(`fallbacks: 'default'`). 거절(`stop_reason: refusal`)·도구 미호출은 config 없이 메시지만 돌려주고, 검증 실패는 파이프라인이 1회 재시도 후 `DEFAULT_CONFIG` 폴백. 키 미설정 시 502 + 폴백. `LLM_PROVIDER=stub`(기본)은 규칙 기반 스텁 유지.
+
+**Codex CLI(2026-11-22, D7)**: `src/lib/llm/codex.ts`가 서버에서 `codex exec`를 자식 프로세스로 실행해 ChatGPT 구독(Codex 로그인)으로 GPT(기본 `gpt-6.2-astra`)를 쓴다. 키 없음. 도구 호출 대신 `--output-schema`로 `{assistantMessage, planInput|null}` JSON을 강제하고, 읽기 전용 샌드박스·임시 빈 폴더·`--ephemeral`로 저장소와 세션 기록을 보호한다. 호출당 10~20초, 서버 로컬 전용(배포 환경에는 codex가 없다). 프롬프트 규칙 변경(모든 공급자 공통): items에는 사용자가 **말한 물건만** 넣고 기본 물건을 자동으로 채우지 않는다. 스텁도 동일.
 
 **무료 대안(2026-11-21, D6)**: OpenAI 호환 어댑터 `src/lib/llm/openaiCompat.ts`로 Gemini(`gemini-3.1-flash-lite`, 예비 `gemini-3-flash-preview`, 429/5xx 시 전환)와 Ollama(`qwen3:8b`, 로컬 전용, `<think>` 제거)를 지원한다. 요청·응답 계약과 도구 스키마는 동일.
 
@@ -609,6 +611,7 @@ firmware/lamp-esp32/
 | D3 🟦 | 2026-11-10 (제안, 팀 확인 필요) | **선점 시 자세 연속.** 새 알림(MISSING→DOOR_WARNING, MISSING→ALL_READY, D4의 재알림)이 재생 중 모션을 끊을 때, 새 모션의 400 ms gaze 이동은 **선점 틱의 자세·LED에서** 시작한다. 어떤 전이에서도 한 틱에 각도가 뛰지 않는다. 현재 엔진은 rest에서 시작해 tilt가 20 ms에 20° 뛴다(`DOOR_OPEN_WARNING__pointing` 3980→4000). `buildMotion(from: Pose)`로 고치고 벡터를 재생성하며 `timeline.test.ts`의 점프 기대값을 바꾼다. | §1.2 "불연속 금지", gap 분석 C17·3.1 🔴. 실물 서보 충격 방지 |
 | D4 🟦 | 2026-11-10 (제안, 팀 확인 필요) | **부분 집음 시 gaze 갱신.** MISSING 중 집어 간 물건이 현재 gaze 대상이면 그 틱에 새 알림을 시작한다(남은 1순위를 향해 missingItem 동작 처음부터, D3로 자세 연속, 재알림 타이머 리셋). gaze 대상이 아니면 OLED만 갱신. 둘 다 `evt:state`(MISSING, 새 remaining)를 다시 낸다. 시나리오 `PARTIAL_PICKUP_DURING_ALERT` 추가. | §3.4 "gaze 대상을 갱신"의 구체화. gap 분석 S8 ❌ |
 | D5 | 2026-11-21 | **LLM 공급자 = Claude.** 모델 `claude-opus-5-5`, 도구 호출, 서버 측 폴백. 키는 서버 전용. | §4.1, `apps/web/src/lib/llm/claude.ts` |
+| D7 | 2026-11-22 | **Codex CLI 공급자 + 말한 물건만.** `LLM_PROVIDER=codex`는 서버가 `codex exec -m gpt-6.2-astra --output-schema`를 실행해 ChatGPT 구독으로 GPT를 쓴다(키 불필요, 로컬 전용). 모든 공급자의 프롬프트에서 items는 사용자가 언급한 물건만(1~3개) 담고 지갑·열쇠·우산을 자동 보충하지 않는다. | §4.1, `apps/web/src/lib/llm/codex.ts`, `planTool.ts`, `stub.ts` |
 | D6 | 2026-11-21 | **무료 LLM 공급자 = Gemini · Ollama.** OpenAI 호환 Chat Completions 어댑터 하나로 지원한다. Gemini 기본 모델 `gemini-3.1-flash-lite`, 429/5xx 시 `gemini-3-flash-preview`로 1회 전환, 키(`GEMINI_API_KEY`)는 서버 전용. Ollama 기본 모델 `qwen3:8b`, 로컬 전용(배포 불가), `<think>` 태그 제거. `LLM_MODEL`은 공통. | §4.1, `apps/web/src/lib/llm/openaiCompat.ts`, `index.ts` |
 
 **미결 (팀 결정 필요)**

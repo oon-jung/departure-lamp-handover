@@ -8,7 +8,7 @@
 - Web Serial 코드는 `src/lib/transport` 아래에만 둔다. 화면은 `DeviceTransport` 인터페이스로만 접근한다.
 - AI 도구 입력 스키마(`lamp-plan-input.schema.json`)에 `calibration`을 넣지 않는다. 서보 보정은 사용자가 `/customize`에서 직접 한다.
 - 공급자 어댑터는 `src/lib/llm/<provider>.ts`에만 둔다. `LLM_PROVIDER`로 선택하며 기본값은 `stub`이다. Claude 어댑터를 추가할 때 `claude-api` 스킬을 로드한다.
-- 환경변수: `LLM_PROVIDER`, `OWNER_PASSWORD_HASH`, `AUTH_COOKIE_SECRET`(32자 이상), `PLAN_DAILY_CAP`, `NEXT_PUBLIC_DEFAULT_TRANSPORT=serial|mock`(http는 Stretch), `NODE_ENV`. LLM 키는 서버 전용이다. `LLM_PROVIDER=stub|claude|gemini|ollama`. claude는 `ANTHROPIC_API_KEY`, gemini는 `GEMINI_API_KEY`(둘 다 서버 전용), ollama는 `OLLAMA_BASE_URL`(기본 localhost:11434/v1). `LLM_MODEL`은 공통. `OPENAI_API_KEY`는 읽지 않는다.
+- 환경변수: `LLM_PROVIDER`, `OWNER_PASSWORD_HASH`, `AUTH_COOKIE_SECRET`(32자 이상), `PLAN_DAILY_CAP`, `NEXT_PUBLIC_DEFAULT_TRANSPORT=serial|mock`(http는 Stretch), `NODE_ENV`. LLM 키는 서버 전용이다. `LLM_PROVIDER=stub|claude|codex|gemini|ollama`. claude는 `ANTHROPIC_API_KEY`, gemini는 `GEMINI_API_KEY`(둘 다 서버 전용), codex는 키 없이 Codex CLI(ChatGPT 구독 로그인, 기본 모델 `gpt-6.2-astra`, `CODEX_BIN`)를 서버에서 실행, ollama는 `OLLAMA_BASE_URL`(기본 localhost:11434/v1). `LLM_MODEL`은 공통. `OPENAI_API_KEY`는 읽지 않는다.
 - 스키마와 엔진은 `@lamp/schema`, `@lamp/behavior-engine`에서 가져온다. 규칙을 앱 안에 복제하지 않는다.
 - UI 카피는 한국어, OLED 문자열은 ASCII.
 - 확인: `pnpm --filter ./apps/web build`, 전체는 `tools/check.sh`.
