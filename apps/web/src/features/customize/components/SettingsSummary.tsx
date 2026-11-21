@@ -6,11 +6,7 @@ import { SITUATIONS } from '@lamp/schema';
 import { Card } from '@/components/ui/Card';
 import { useLampStore } from '@/store/useLampStore';
 import { INTENSITY_LABELS, MOTION_ACTION_LABELS, PATTERN_LABELS, SITUATION_LABELS } from '@/lib/labels';
-
-const LINK_SECONDARY =
-  'inline-flex min-h-[44px] items-center justify-center rounded-card border border-line bg-surface px-4 text-sm font-semibold hover:bg-soft';
-const LINK_PRIMARY =
-  'inline-flex min-h-[44px] items-center justify-center rounded-card bg-accent px-6 text-base font-semibold text-surface hover:opacity-90';
+import { LINK_PRIMARY, LINK_SECONDARY } from '@/components/ui/linkStyles';
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}초`;
 

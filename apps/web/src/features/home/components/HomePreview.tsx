@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import type { LampState } from '@lamp/behavior-engine';
-import { SCENARIOS } from '@lamp/schema';
+import { SCENARIOS, type LampConfig } from '@lamp/schema';
 import { useTimelinePlayer } from '@/features/simulate/hooks/useTimelinePlayer';
 import { STATE_LABELS } from '@/lib/labels';
 import { useLampStore } from '@/store/useLampStore';
@@ -26,6 +26,33 @@ export const HOME_CAPTIONS: Record<LampState, string> = {
 
 export function HomePreview() {
   const config = useLampStore((s) => s.config);
+  return config === null ? <EmptyPreview /> : <ConfiguredPreview config={config} />;
+}
+
+function EmptyPreview() {
+  return (
+    <div className="flex flex-col gap-3">
+      <LampScene
+        pan={90}
+        tilt={90}
+        led={0}
+        remaining={[false, false, false]}
+        doorOpen={false}
+        itemLabels={['', '', '']}
+        oledText={null}
+        interactive={false}
+        overlay={
+          <span className="rounded-card bg-surface px-3 py-1 text-sm font-semibold">
+            설정 전 · 가상 미리보기
+          </span>
+        }
+      />
+      <p className="text-sm text-muted">설정하면 램프 동작을 미리 볼 수 있어요.</p>
+    </div>
+  );
+}
+
+function ConfiguredPreview({ config }: { config: LampConfig }) {
   const player = useTimelinePlayer(config, {
     initial: SCENARIOS.ITEM_MISSING_KEYS,
     loop: true,

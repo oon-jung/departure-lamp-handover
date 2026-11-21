@@ -7,11 +7,7 @@ import { useLampStore } from '@/store/useLampStore';
 import { useDeviceStore } from '@/store/useDeviceStore';
 import { selectEnabledItems } from '@/store/selectors';
 import { useToast } from '../hooks/useToast';
-
-const LINK_SECONDARY =
-  'inline-flex min-h-[44px] items-center justify-center rounded-card border border-line bg-surface px-4 text-sm font-semibold hover:bg-soft';
-const LINK_PRIMARY =
-  'inline-flex min-h-[44px] items-center justify-center rounded-card bg-accent px-6 text-base font-semibold text-surface hover:opacity-90';
+import { LINK_PRIMARY, LINK_SECONDARY } from '@/components/ui/linkStyles';
 
 interface Row {
   icon: string;

@@ -30,21 +30,17 @@ describe('store hydration', () => {
     );
     const { StoreHydrator } = await import('@/store/StoreHydrator');
     const { useLampStore } = await import('@/store/useLampStore');
+    const { ItemsCard } = await import('@/features/home/components/ItemsCard');
 
-    // ItemsCard still assumes a non-null config until Task 3, so use a probe that survives the unconfigured state.
-    const Probe = () => {
-      const config = useLampStore((s) => s.config);
-      return <p>{config ? config.items.map((i) => i.label).join(',') : '미설정'}</p>;
-    };
     const App = ({ hydrate }: { hydrate: boolean }) => (
       <>
         {hydrate ? <StoreHydrator /> : null}
-        <Probe />
+        <ItemsCard />
       </>
     );
     const html = renderToString(<App hydrate={false} />);
     expect(html).not.toContain('저장된물건');
-    expect(html).toContain('미설정');
+    expect(html).not.toContain('아직 챙길 물건이 없어요');
 
     const container = document.createElement('div');
     container.innerHTML = html;
@@ -63,6 +59,29 @@ describe('store hydration', () => {
     expect(useLampStore.getState().config?.items[0].label).toBe('저장된물건');
     expect(container.textContent).toContain('저장된물건');
     expect(errors).toEqual([]);
+  });
+
+  it('shows the empty state after hydration when nothing is persisted', async () => {
+    const { StoreHydrator } = await import('@/store/StoreHydrator');
+    const { ItemsCard } = await import('@/features/home/components/ItemsCard');
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    let root!: ReturnType<typeof hydrateRoot>;
+    const App = ({ hydrate }: { hydrate: boolean }) => (
+      <>
+        {hydrate ? <StoreHydrator /> : null}
+        <ItemsCard />
+      </>
+    );
+    container.innerHTML = renderToString(<App hydrate={false} />);
+    await act(async () => {
+      root = hydrateRoot(container, <App hydrate={false} />);
+    });
+    expect(container.textContent).not.toContain('아직 챙길 물건이 없어요');
+    await act(async () => {
+      root.render(<App hydrate />);
+    });
+    expect(container.textContent).toContain('아직 챙길 물건이 없어요');
   });
 
   it('falls back to unconfigured when the persisted config is invalid', async () => {
