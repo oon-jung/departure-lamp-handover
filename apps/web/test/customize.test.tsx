@@ -24,6 +24,7 @@ import { DirectionTab } from '@/features/customize/components/DirectionTab';
 import { DetailTabs } from '@/features/customize/components/DetailTabs';
 import { SaveBar } from '@/features/customize/components/SaveBar';
 import { SettingsSummary } from '@/features/customize/components/SettingsSummary';
+import { describeIssue } from '@/lib/labels';
 
 const lamp = () => useLampStore.getState();
 
@@ -33,7 +34,7 @@ beforeEach(() => {
   replace.mockClear();
   search = '';
   localStorage.clear();
-  lamp().resetConfig();
+  lamp().setConfig(DEFAULT_CONFIG);
   useDeviceStore.getState().reset();
   useToast.getState().clear();
 });
@@ -47,11 +48,17 @@ describe('SettingsHub', () => {
     render(<SettingsHub />);
     expect(screen.getByText('지갑 · 열쇠 · 우산의 이름과 안내 순서')).toBeTruthy();
     expect(screen.getByText('연결 안 됨 · USB로 연결하면 자동 인식')).toBeTruthy();
-    expect(screen.getByRole('link', { name: '물건 변경' }).getAttribute('href')).toBe('/customize/items');
-    expect(screen.getByRole('link', { name: '세부 설정 열기' }).getAttribute('href')).toBe('/customize/detail');
+    expect(screen.getByRole('link', { name: '물건 변경' }).getAttribute('href')).toBe(
+      '/customize/items',
+    );
+    expect(screen.getByRole('link', { name: '세부 설정 열기' }).getAttribute('href')).toBe(
+      '/customize/detail',
+    );
     expect(screen.getByRole('link', { name: '기기 연결' }).getAttribute('href')).toBe('/apply');
     expect(screen.getByRole('link', { name: 'AI 대화 열기' }).getAttribute('href')).toBe('/chat');
-    expect(screen.getByRole('link', { name: '전체 설정 확인' }).getAttribute('href')).toBe('/customize/summary');
+    expect(screen.getByRole('link', { name: '전체 설정 확인' }).getAttribute('href')).toBe(
+      '/customize/summary',
+    );
   });
 
   it('leaves out disabled items and reflects connection', () => {
@@ -71,16 +78,20 @@ describe('ItemsPanel', () => {
     render(<ItemsPanel />);
     fireEvent.click(screen.getByRole('switch', { name: '지갑 알림 받기' }));
     expect(lamp().draft.items[0].enabled).toBe(false);
-    expect(lamp().config.items[0].enabled).toBe(true);
+    expect(lamp().config!.items[0].enabled).toBe(true);
   });
 
   it('reorders with the arrow buttons and disables the ends', () => {
     render(<ItemsPanel />);
-    expect((screen.getByRole('button', { name: '지갑 위로' }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: '우산 아래로' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: '지갑 위로' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    expect(
+      (screen.getByRole('button', { name: '우산 아래로' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: '지갑 아래로' }));
     expect(lamp().draft.items.map((i) => i.id)).toEqual(['keys', 'wallet', 'umbrella']);
-    expect(lamp().config.items.map((i) => i.id)).toEqual(['wallet', 'keys', 'umbrella']);
+    expect(lamp().config!.items.map((i) => i.id)).toEqual(['wallet', 'keys', 'umbrella']);
   });
 
   it('shows sensor hints only while connected', () => {
@@ -89,7 +100,9 @@ describe('ItemsPanel', () => {
     cleanup();
     act(() => {
       useDeviceStore.getState().setStatus('connected');
-      useDeviceStore.getState().setSensors({ pir: false, remaining: [true, false, null], door: false });
+      useDeviceStore
+        .getState()
+        .setSensors({ pir: false, remaining: [true, false, null], door: false });
     });
     render(<ItemsPanel />);
     expect(screen.getByText(/물건 있음/)).toBeTruthy();
@@ -103,10 +116,12 @@ describe('ItemsPanel', () => {
     fireEvent.change(screen.getByLabelText('지갑 받침판'), { target: { value: '2' } });
     expect(lamp().draft.items[0].switchIndex).toBe(1);
     expect(screen.getByText('받침판 번호가 겹칩니다')).toBeTruthy();
-    const save = screen.getByRole('button', { name: '저장하고 설정 메인화면으로' }) as HTMLButtonElement;
+    const save = screen.getByRole('button', {
+      name: '저장하고 설정 메인화면으로',
+    }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
     fireEvent.click(save);
-    expect(lamp().config.items[0].switchIndex).toBe(0);
+    expect(lamp().config!.items[0].switchIndex).toBe(0);
   });
 
   it('limits the label to 12 chars and surfaces non-ASCII OLED names as issues', () => {
@@ -119,12 +134,75 @@ describe('ItemsPanel', () => {
   });
 });
 
+describe('ItemsPanel add and remove', () => {
+  it('starts empty, adds a custom item via the form, and enables 저장', () => {
+    lamp().resetConfig();
+    render(<ItemsPanel />);
+    expect(screen.getByText('아직 물건이 없어요. 물건 추가를 눌러 시작해요.')).toBeTruthy();
+    const save = () =>
+      screen.getByRole('button', { name: '저장하고 설정 메인화면으로' }) as HTMLButtonElement;
+    expect(save().disabled).toBe(true);
+    expect(screen.getByRole('alert').textContent).toContain('물건을 1개 이상 추가해 주세요');
+    fireEvent.click(screen.getByRole('button', { name: '물건 추가' }));
+    const add = () => screen.getByRole('button', { name: '추가' }) as HTMLButtonElement;
+    expect(add().disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('새 물건 이름'), { target: { value: '텀블러' } });
+    fireEvent.change(screen.getByLabelText('새 물건 OLED 영문'), { target: { value: '텀블러' } });
+    expect(add().disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('새 물건 OLED 영문'), { target: { value: 'Tumbler' } });
+    fireEvent.click(add());
+    expect(screen.getByText('1. 텀블러')).toBeTruthy();
+    expect(screen.getByText(/받침판 1/)).toBeTruthy();
+    expect(screen.queryByText(/아직 물건이 없어요/)).toBeNull();
+    expect(lamp().draft.items).toEqual([
+      { id: 'custom', label: '텀블러', oledLabel: 'Tumbler', enabled: true, switchIndex: 0 },
+    ]);
+    expect(save().disabled).toBe(false);
+  });
+
+  it('renders two custom items separately and 삭제 removes the right one', () => {
+    lamp().updateDraft((c) => ({
+      ...c,
+      items: [
+        { id: 'custom', label: '텀블러', oledLabel: 'Tumbler', enabled: true, switchIndex: 0 },
+        { id: 'custom', label: '도시락', oledLabel: 'Lunch', enabled: true, switchIndex: 1 },
+      ],
+    }));
+    render(<ItemsPanel />);
+    expect(screen.getByText('1. 텀블러')).toBeTruthy();
+    expect(screen.getByText('2. 도시락')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '도시락 삭제' }));
+    expect(screen.getByText('1. 텀블러')).toBeTruthy();
+    expect(screen.queryByText(/도시락/)).toBeNull();
+    expect(lamp().draft.items.map((i) => i.label)).toEqual(['텀블러']);
+  });
+
+  it('disables 물건 추가 at three items', () => {
+    render(<ItemsPanel />);
+    expect((screen.getByRole('button', { name: '물건 추가' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    expect(screen.getByText('받침판은 3개까지')).toBeTruthy();
+  });
+});
+
+describe('describeIssue for items count', () => {
+  it('explains too few and too many items', () => {
+    expect(describeIssue({ path: ['items'], code: 'too_small', message: '' })).toBe(
+      '물건을 1개 이상 추가해 주세요',
+    );
+    expect(describeIssue({ path: ['items'], code: 'too_big', message: '' })).toBe(
+      '물건은 3개까지 넣을 수 있어요',
+    );
+  });
+});
+
 describe('AlertBehaviorTab', () => {
   it('toggle OFF sets motion none and ON restores the default', () => {
     render(<AlertBehaviorTab />);
     fireEvent.click(screen.getByRole('switch', { name: '안 챙긴 물건이 있을 때 알림' }));
     expect(lamp().draft.behaviors.missingItem.motion).toBe('none');
-    expect(lamp().config.behaviors.missingItem.motion).toBe('pointing');
+    expect(lamp().config!.behaviors.missingItem.motion).toBe('pointing');
     expect(screen.getByText('없음')).toBeTruthy();
     fireEvent.click(screen.getByRole('switch', { name: '안 챙긴 물건이 있을 때 알림' }));
     expect(lamp().draft.behaviors.missingItem.motion).toBe('pointing');
@@ -158,14 +236,18 @@ describe('LightTab', () => {
     render(<LightTab />);
     fireEvent.change(screen.getByLabelText('대기 밝기'), { target: { value: '55' } });
     expect(lamp().draft.idle.ledBrightness).toBe(55);
-    fireEvent.change(screen.getByLabelText('안 챙긴 물건이 있을 때 밝기'), { target: { value: '40' } });
+    fireEvent.change(screen.getByLabelText('안 챙긴 물건이 있을 때 밝기'), {
+      target: { value: '40' },
+    });
     expect(lamp().draft.behaviors.missingItem.led.brightness).toBe(40);
     const card = screen.getByRole('group', { name: '물건을 모두 챙겼을 때' });
     fireEvent.click(within(card).getByRole('button', { name: '깜빡임' }));
     expect(lamp().draft.behaviors.allReady.led.pattern).toBe('blink');
-    fireEvent.click(within(card).getByRole('switch', { name: '물건을 모두 챙겼을 때 화면에 이유 표시' }));
+    fireEvent.click(
+      within(card).getByRole('switch', { name: '물건을 모두 챙겼을 때 화면에 이유 표시' }),
+    );
     expect(lamp().draft.behaviors.allReady.showReasonOnOled).toBe(false);
-    expect(lamp().config.idle.ledBrightness).toBe(30);
+    expect(lamp().config!.idle.ledBrightness).toBe(30);
   });
 });
 
@@ -173,14 +255,18 @@ describe('SpeedRepeatTab', () => {
   it('shows seconds and stores ms; repeat steps within 1..5', () => {
     render(<SpeedRepeatTab />);
     expect(screen.getAllByText('5.0초').length).toBeGreaterThan(0);
-    fireEvent.change(screen.getByLabelText('안 챙긴 물건이 있을 때 동작 길이'), { target: { value: '3000' } });
+    fireEvent.change(screen.getByLabelText('안 챙긴 물건이 있을 때 동작 길이'), {
+      target: { value: '3000' },
+    });
     expect(lamp().draft.behaviors.missingItem.durationMs).toBe(3000);
     expect(screen.getByText('3.0초')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('재알림 간격'), { target: { value: '30000' } });
     expect(lamp().draft.timing.repeatIntervalMs).toBe(30000);
 
     const dec = () =>
-      screen.getByRole('button', { name: '안 챙긴 물건이 있을 때 반복 횟수 줄이기' }) as HTMLButtonElement;
+      screen.getByRole('button', {
+        name: '안 챙긴 물건이 있을 때 반복 횟수 줄이기',
+      }) as HTMLButtonElement;
     fireEvent.click(dec());
     fireEvent.click(dec());
     expect(lamp().draft.behaviors.missingItem.repeat).toBe(1);
@@ -192,7 +278,9 @@ describe('SpeedRepeatTab', () => {
     expect(screen.getByText('고급').closest('details')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('확인 지연 (ms)'), { target: { value: '400' } });
     expect(lamp().draft.timing.checkDelayMs).toBe(400);
-    fireEvent.change(screen.getByLabelText('자리 비움 판단 시간 (ms)'), { target: { value: '30000' } });
+    fireEvent.change(screen.getByLabelText('자리 비움 판단 시간 (ms)'), {
+      target: { value: '30000' },
+    });
     expect(lamp().draft.timing.presenceTimeoutMs).toBe(30000);
     fireEvent.change(screen.getByLabelText('감지 대기 시간 (ms)'), { target: { value: '5000' } });
     expect(lamp().draft.timing.pirCooldownMs).toBe(5000);
@@ -284,7 +372,9 @@ describe('DetailTabs', () => {
   it('defaults to the alert tab and switches with router.replace', () => {
     render(<DetailTabs />);
     expect(screen.getByRole('tablist')).toBeTruthy();
-    expect(screen.getByRole('tab', { name: '알림 동작' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: '알림 동작' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
     expect(screen.getByText('알림을 받을 상황')).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: '조명' }));
     expect(replace).toHaveBeenCalledWith('/customize/detail?tab=light', { scroll: false });
@@ -293,12 +383,16 @@ describe('DetailTabs', () => {
   it('renders the tab from the query string', () => {
     search = 'tab=direction';
     render(<DetailTabs />);
-    expect(screen.getByRole('tab', { name: '물건 방향' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: '물건 방향' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
     expect(screen.getByLabelText('사용자 방향')).toBeTruthy();
     cleanup();
     search = 'tab=bogus';
     render(<DetailTabs />);
-    expect(screen.getByRole('tab', { name: '알림 동작' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: '알림 동작' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
   });
 });
 
@@ -316,7 +410,7 @@ describe('SaveBar', () => {
     lamp().updateDraft((c) => ({ ...c, name: '수정' }));
     render(<SaveBar />);
     fireEvent.click(screen.getByRole('button', { name: '저장하고 설정 메인화면으로' }));
-    expect(lamp().config.name).toBe('수정');
+    expect(lamp().config!.name).toBe('수정');
     expect(push).toHaveBeenCalledWith('/customize');
     cleanup();
     render(<SettingsHub />);

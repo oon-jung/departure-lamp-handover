@@ -60,9 +60,17 @@ export const FIELD_LABELS: Record<string, string> = {
   'calibration.tilt.down': '물건을 볼 때 숙임',
 };
 
-export function describeIssue(issue: { path: (string | number)[]; message: string; code: string }): string {
+export function describeIssue(issue: {
+  path: (string | number)[];
+  message: string;
+  code: string;
+}): string {
   if (issue.code === 'custom' && /duplicate switchIndex/.test(issue.message)) {
     return '받침판 번호가 겹칩니다';
+  }
+  if (issue.path.length === 1 && issue.path[0] === 'items') {
+    if (issue.code === 'too_small') return '물건을 1개 이상 추가해 주세요';
+    if (issue.code === 'too_big') return '물건은 3개까지 넣을 수 있어요';
   }
   const situation = issue.path[0] === 'behaviors' ? (issue.path[1] as Situation) : undefined;
   const who = situation && situation in SITUATION_LABELS ? `${SITUATION_LABELS[situation]} ` : '';
@@ -71,11 +79,14 @@ export function describeIssue(issue: { path: (string | number)[]; message: strin
   );
   const key = norm.join('.');
   const itemNo =
-    issue.path[0] === 'items' && typeof issue.path[1] === 'number' ? `${issue.path[1] + 1}번째 ` : '';
+    issue.path[0] === 'items' && typeof issue.path[1] === 'number'
+      ? `${issue.path[1] + 1}번째 `
+      : '';
   const name = `${who}${itemNo}${FIELD_LABELS[key] ?? FIELD_LABELS[String(norm[0])] ?? '설정 값'}`;
   if (key === 'items.*.oledLabel') return `${name}은 영문·숫자·기호 1~10자로 입력해 주세요`;
   if (issue.code === 'not_multiple_of') return `${name}은 20ms 단위로 입력해 주세요`;
-  if (issue.code === 'too_small' || issue.code === 'too_big') return `${name}이 허용 범위를 벗어났습니다`;
+  if (issue.code === 'too_small' || issue.code === 'too_big')
+    return `${name}이 허용 범위를 벗어났습니다`;
   return `${name} 값이 올바르지 않습니다`;
 }
 
