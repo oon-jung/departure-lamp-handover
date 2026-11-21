@@ -177,6 +177,31 @@ describe('ItemsPanel add and remove', () => {
     expect(lamp().draft.items.map((i) => i.label)).toEqual(['텀블러']);
   });
 
+  it('never submits a pad that became taken while the form was open', () => {
+    const base = (label: string, switchIndex: 0 | 1 | 2) => ({
+      id: 'custom' as const,
+      label,
+      oledLabel: 'Item',
+      enabled: true,
+      switchIndex,
+    });
+    lamp().updateDraft((c) => ({ ...c, items: [base('가', 0), base('나', 1)] }));
+    render(<ItemsPanel />);
+    fireEvent.click(screen.getByRole('button', { name: '물건 추가' }));
+    expect((screen.getByLabelText('새 물건 받침판') as HTMLSelectElement).value).toBe('3');
+    act(() => {
+      lamp().updateDraft((c) => ({ ...c, items: [...c.items, base('다', 2)].slice(0, 3) }));
+      lamp().updateDraft((c) => ({ ...c, items: c.items.filter((i) => i.label !== '가') }));
+    });
+    fireEvent.change(screen.getByLabelText('새 물건 이름'), { target: { value: '텀블러' } });
+    fireEvent.change(screen.getByLabelText('새 물건 OLED 영문'), { target: { value: 'Tumbler' } });
+    fireEvent.click(screen.getByRole('button', { name: '추가' }));
+    const idx = lamp().draft.items.map((i) => i.switchIndex);
+    expect(idx).toHaveLength(3);
+    expect(new Set(idx).size).toBe(3);
+    expect(lamp().draft.items.find((i) => i.label === '텀블러')?.switchIndex).toBe(0);
+  });
+
   it('disables 물건 추가 at three items', () => {
     render(<ItemsPanel />);
     expect((screen.getByRole('button', { name: '물건 추가' }) as HTMLButtonElement).disabled).toBe(

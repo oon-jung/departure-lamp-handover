@@ -36,6 +36,8 @@ export function ItemsPanel() {
   const [newOled, setNewOled] = useState('');
   const [newSwitch, setNewSwitch] = useState<number>(0);
   const free = nextSwitchIndex(items);
+  const freePads = ([0, 1, 2] as const).filter((n) => !items.some((it) => it.switchIndex === n));
+  const chosenSwitch = freePads.find((n) => n === newSwitch) ?? free;
   const canAdd = newLabel.trim() !== '' && newOled !== '' && ASCII_ONLY.test(newOled);
 
   const openForm = () => {
@@ -46,12 +48,10 @@ export function ItemsPanel() {
   };
   const submitAdd = () => {
     if (!canAdd) return;
-    updateDraft((c) => {
-      const next = addItem(c.items, { label: newLabel.trim(), oledLabel: newOled });
-      if (next.length === c.items.length) return c;
-      const added = { ...next[next.length - 1], switchIndex: newSwitch as ItemSlot['switchIndex'] };
-      return { ...c, items: [...c.items, added] };
-    });
+    updateDraft((c) => ({
+      ...c,
+      items: addItem(c.items, { label: newLabel.trim(), oledLabel: newOled, switchIndex: chosenSwitch ?? undefined }),
+    }));
     setAdding(false);
   };
   const remove = (index: number) => {
@@ -237,16 +237,14 @@ export function ItemsPanel() {
               <select
                 aria-label="새 물건 받침판"
                 className={INPUT}
-                value={newSwitch + 1}
+                value={chosenSwitch === null ? '' : chosenSwitch + 1}
                 onChange={(e) => setNewSwitch(Number(e.target.value) - 1)}
               >
-                {[0, 1, 2]
-                  .filter((n) => !items.some((it) => it.switchIndex === n))
-                  .map((n) => (
-                    <option key={n} value={n + 1}>
-                      {n + 1}번
-                    </option>
-                  ))}
+                {freePads.map((n) => (
+                  <option key={n} value={n + 1}>
+                    {n + 1}번
+                  </option>
+                ))}
               </select>
             </label>
             <div className="flex items-end gap-2">

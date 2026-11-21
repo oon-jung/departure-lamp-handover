@@ -24,6 +24,14 @@ describe('addItem', () => {
       { id: 'custom', label: '텀블러', oledLabel: 'Tumbler', enabled: true, switchIndex: 0 },
     ]);
   });
+  it('uses an explicit switchIndex when it is free', () => {
+    const out = addItem([slot(0)], { label: '텀블러', oledLabel: 'Tumbler', switchIndex: 2 });
+    expect(out[1].switchIndex).toBe(2);
+  });
+  it('falls back to the next free switch when the requested one is taken', () => {
+    const out = addItem([slot(0), slot(2)], { label: '텀블러', oledLabel: 'Tumbler', switchIndex: 2 });
+    expect(out[2].switchIndex).toBe(1);
+  });
   it('returns the same items when full', () => {
     const full = [slot(0), slot(1), slot(2)];
     expect(addItem(full, { label: '넷째', oledLabel: 'Four' })).toBe(full);

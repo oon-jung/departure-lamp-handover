@@ -10,17 +10,16 @@ export function nextSwitchIndex(items: ItemSlot[]): 0 | 1 | 2 | null {
   return null;
 }
 
-/** 직접 만든 물건을 끝에 붙인 새 배열. 받침판이 가득 차면 items를 그대로 돌려준다. */
+/** 직접 만든 물건을 끝에 붙인 새 배열. 받침판은 input.switchIndex가 비어 있으면 그것을, 아니면 가장 작은 빈 번호를 쓴다. 자리가 없으면 items를 그대로 돌려준다. */
 export function addItem(
   items: ItemSlot[],
-  input: { label: string; oledLabel: string },
+  input: { label: string; oledLabel: string; switchIndex?: 0 | 1 | 2 },
 ): ItemSlot[] {
-  const switchIndex = nextSwitchIndex(items);
+  const wanted = input.switchIndex;
+  const requestedFree = wanted !== undefined && !items.some((it) => it.switchIndex === wanted);
+  const switchIndex = requestedFree ? wanted : nextSwitchIndex(items);
   if (switchIndex === null || items.length >= MAX_ITEMS) return items;
-  return [
-    ...items,
-    { id: 'custom', label: input.label, oledLabel: input.oledLabel, enabled: true, switchIndex },
-  ];
+  return [...items, { id: 'custom', label: input.label, oledLabel: input.oledLabel, enabled: true, switchIndex }];
 }
 
 export function removeItem(items: ItemSlot[], index: number): ItemSlot[] {
