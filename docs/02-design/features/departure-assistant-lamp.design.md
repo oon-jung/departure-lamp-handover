@@ -6,7 +6,7 @@
 > **Version**: 0.6.0
 > **Author**: Claude (팀 기획 자료 기반)
 > **Date**: 2026-11-21
-> **Status**: Draft (0.8 개정: 첫 방문 빈 상태·행동 잠금 튜토리얼(D8) 추가, 팀 승인 대기)
+> **Status**: Draft (0.8 개정: 첫 방문 빈 상태·게임식 비추기 튜토리얼(D8) 추가, 팀 승인 대기)
 > **UI 기준**: Figma `출발 도우미 램프 · Product UX / Prototype` — 대응표 [ui/figma-wireframe-map.md](../ui/figma-wireframe-map.md)
 > **Gap 분석**: [departure-assistant-lamp.analysis.md](../../03-analysis/departure-assistant-lamp.analysis.md) (Foundation 완료 시점, 전체 68 % / Foundation 범위 92 %)
 > **Planning Doc**: [departure-assistant-lamp.plan.md](../../01-plan/features/departure-assistant-lamp.plan.md)
@@ -399,7 +399,7 @@ interface DeviceTransport {
 - 소유자: 전부. `/apply`에 디바이스 연결 · 전송 · arm · 센서 점검, `/customize/detail`의 물건 방향 탭에서 연결 시 `setServo` 라이브 미리보기.
 - 모바일: 설정 · 체험은 그대로, `/apply`는 "PC에서 적용해 주세요" 안내(Web Serial은 데스크톱 Chrome/Edge).
 - 진입 경로: 배포 주소의 QR 코드를 램프 옆 안내판에 둔다. 첫 화면은 홈이며 첫 방문이면 채팅 영역에 안내 문구("오늘은 어떤 걸 챙겨드릴까요? 자주 잊는 물건을 말해 주세요")를 보여 준다.
-- 첫 방문은 저장된 설정이 없는 상태로 시작한다(스토어 `config: null`). 들어오자마자 환영 팝업(모달)이 네 단계(물건 말하기 → 추천 적용 → 미리보기 → 램프 적용)를 보여 주고 "시작하기"로 대화창에 보낸다. 이후 모든 화면 아래에 코치 카드가 따라다니며 지금 할 행동 하나만 보여 준다. "다음" 버튼은 없고, 추천이 도착·적용·재생·전송이라는 실제 행동이 일어나야 다음 단계로 넘어간다. 4단계는 램프가 없으면 "여기서 마치기"로 끝낼 수 있고, 건너뛰기/다시 보기가 있다. 설정이 없을 때 AI에는 '현재 설정: 없음'을 보내고 폴백 기본 설정을 쓰지 않는다.
+- 첫 방문은 저장된 설정이 없는 상태로 시작한다(스토어 `config: null`). 들어오자마자 환영 팝업(모달)이 네 단계(물건 말하기 → 추천 적용 → 미리보기 → 램프 적용)를 보여 주고 "시작하기"로 대화창에 보낸다. 이후 게임 튜토리얼처럼 화면 전체를 어둡게 가리고 지금 눌러야 할 요소(입력창·추천 카드·미리보기·메뉴 링크)만 밝게 비추며, 코치 카드는 화면 중앙에 뜬다(대상과 겹치면 비켜 선다). "다음" 버튼은 없고, 추천이 도착·적용·재생·전송이라는 실제 행동이 일어나야 다음 단계로 넘어간다. 4단계는 램프가 없으면 "여기서 마치기"로 끝낼 수 있고, 건너뛰기/다시 보기가 있다. 설정이 없을 때 AI에는 '현재 설정: 없음'을 보내고 폴백 기본 설정을 쓰지 않는다.
 - 챗과 시뮬레이션의 결합 🟦: 홈 상단 미리보기 캔버스(`LampScene` 재사용, 기본 시나리오 `ITEM_MISSING_KEYS`)가 그 역할을 한다. `/chat`의 추천 설정에는 "미리보기" 링크로 `/simulate`에 보낸다.
 
 ### 5.2 컴포넌트
@@ -614,7 +614,7 @@ firmware/lamp-esp32/
 | D5 | 2026-11-21 | **LLM 공급자 = Claude.** 모델 `claude-opus-5-5`, 도구 호출, 서버 측 폴백. 키는 서버 전용. | §4.1, `apps/web/src/lib/llm/claude.ts` |
 | D7 | 2026-11-22 | **Codex CLI 공급자 + 말한 물건만.** `LLM_PROVIDER=codex`는 서버가 `codex exec -m gpt-6.2-astra --output-schema`를 실행해 ChatGPT 구독으로 GPT를 쓴다(키 불필요, 로컬 전용). 모든 공급자의 프롬프트에서 items는 사용자가 언급한 물건만(1~3개) 담고 지갑·열쇠·우산을 자동 보충하지 않는다. | §4.1, `apps/web/src/lib/llm/codex.ts`, `planTool.ts`, `stub.ts` |
 | D6 | 2026-11-21 | **무료 LLM 공급자 = Gemini · Ollama.** OpenAI 호환 Chat Completions 어댑터 하나로 지원한다. Gemini 기본 모델 `gemini-3.1-flash-lite`, 429/5xx 시 `gemini-3-flash-preview`로 1회 전환, 키(`GEMINI_API_KEY`)는 서버 전용. Ollama 기본 모델 `qwen3:8b`, 로컬 전용(배포 불가), `<think>` 태그 제거. `LLM_MODEL`은 공통. | §4.1, `apps/web/src/lib/llm/openaiCompat.ts`, `index.ts` |
-| D8 | 2026-11-22 | **첫 방문 빈 상태·행동 잠금 튜토리얼.** 첫 방문은 저장된 설정 없이(`config: null`) 시작하고, 환영 팝업 뒤 모든 화면을 따라다니는 코치 카드가 실제 행동(추천 도착·적용·재생·전송)이 있어야만 다음 단계로 넘어간다(홈 체크리스트 카드는 팀 피드백으로 폐기). 저장소 v4는 옛 규칙으로 만든 대화·추천을 버린다. 설정이 없으면 AI에 '현재 설정: 없음'을 보내며 기본 설정으로 폴백하지 않는다. 근거: 바이브 프로토타이핑 전제(사용자가 말한 것만으로 설정이 만들어진다). | §4.1, `apps/web/src/store/useLampStore.ts`, `docs/superpowers/plans/2026-11-22-lamp-first-run.md` |
+| D8 | 2026-11-22 | **첫 방문 빈 상태·행동 잠금 튜토리얼.** 첫 방문은 저장된 설정 없이(`config: null`) 시작하고, 환영 팝업 뒤 게임식 비추기 오버레이(배경 어둡게, 눌러야 할 요소만 밝게, 카드는 중앙)가 실제 행동(추천 도착·적용·재생·전송)이 있어야만 다음 단계로 넘어간다(홈 체크리스트 카드·화면 아래 고정 카드는 팀 피드백으로 폐기, 2026-11-24). 저장소 v4는 옛 규칙으로 만든 대화·추천을 버린다. 설정이 없으면 AI에 '현재 설정: 없음'을 보내며 기본 설정으로 폴백하지 않는다. 근거: 바이브 프로토타이핑 전제(사용자가 말한 것만으로 설정이 만들어진다). | §4.1, `apps/web/src/store/useLampStore.ts`, `docs/superpowers/plans/2026-11-22-lamp-first-run.md` |
 
 **미결 (팀 결정 필요)**
 

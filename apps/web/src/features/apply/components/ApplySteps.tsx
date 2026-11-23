@@ -63,24 +63,26 @@ export function ApplySteps() {
           />
         </div>
       ) : (
-      <div className="flex flex-col gap-6 max-[599px]:hidden">
-        {step === 1 && <ConnectStep notice={notice} onConnected={() => go(2)} />}
-        {step === 2 && <RecognizeStep onNext={() => go(3)} onDisconnect={leave} />}
-        {step === 3 && (
-          <SendStep
-            config={config}
-            onBackToDevice={() => go(1)}
-            onCancel={() => go(2)}
-            onSent={() => {
-              markApplied();
-              go(4);
-            }}
-          />
-        )}
-        {step === 4 && <DoneStep onRetry={() => go(3)} onReconnect={() => go(1)} onNext={() => go(5)} />}
-        {step === 5 && <SensorCheckStep onBack={() => go(4)} />}
-        <DeviceStatus />
-      </div>
+        <div data-tutorial="apply-steps" className="flex flex-col gap-6 max-[599px]:hidden">
+          {step === 1 && <ConnectStep notice={notice} onConnected={() => go(2)} />}
+          {step === 2 && <RecognizeStep onNext={() => go(3)} onDisconnect={leave} />}
+          {step === 3 && (
+            <SendStep
+              config={config}
+              onBackToDevice={() => go(1)}
+              onCancel={() => go(2)}
+              onSent={() => {
+                markApplied();
+                go(4);
+              }}
+            />
+          )}
+          {step === 4 && (
+            <DoneStep onRetry={() => go(3)} onReconnect={() => go(1)} onNext={() => go(5)} />
+          )}
+          {step === 5 && <SensorCheckStep onBack={() => go(4)} />}
+          <DeviceStatus />
+        </div>
       )}
     </>
   );

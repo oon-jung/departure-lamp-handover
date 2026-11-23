@@ -59,15 +59,23 @@ export function ChatPanel({ variant }: { variant: 'full' | 'compact' }) {
           {expanded ? (
             <MessageList messages={messages} />
           ) : (
-            <p className="max-w-md rounded-card bg-soft p-4 text-sm">{lastAssistant?.content ?? GREETING}</p>
+            <p className="max-w-md rounded-card bg-soft p-4 text-sm">
+              {lastAssistant?.content ?? GREETING}
+            </p>
           )}
           {messages.length >= 2 ? (
-            <Button variant="ghost" className="self-start" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
+            <Button
+              variant="ghost"
+              className="self-start"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((v) => !v)}
+            >
               {expanded ? '대화 접기' : '대화 전체 보기'}
             </Button>
           ) : null}
           {errorNote}
           <form
+            data-tutorial="chat-composer"
             className="flex gap-2"
             onSubmit={(e) => {
               e.preventDefault();
@@ -101,22 +109,24 @@ export function ChatPanel({ variant }: { variant: 'full' | 'compact' }) {
           <label htmlFor="chat-input" className="sr-only">
             설정 요청 내용
           </label>
-          <textarea
-            id="chat-input"
-            className="min-h-32 rounded-card border border-line bg-surface p-3 text-sm"
-            placeholder="예: 우산을 잊지 않게 알려줘"
-            value={text}
-            maxLength={MAX_LEN}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={onKeyDown}
-          />
-          <p className="self-end text-xs text-muted">
-            {text.length} / {MAX_LEN}
-          </p>
-          {errorNote}
-          <Button loading={pending} onClick={submit}>
-            추천받기
-          </Button>
+          <div data-tutorial="chat-composer" className="flex flex-col gap-4">
+            <textarea
+              id="chat-input"
+              className="min-h-32 rounded-card border border-line bg-surface p-3 text-sm"
+              placeholder="예: 우산을 잊지 않게 알려줘"
+              value={text}
+              maxLength={MAX_LEN}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={onKeyDown}
+            />
+            <p className="self-end text-xs text-muted">
+              {text.length} / {MAX_LEN}
+            </p>
+            {errorNote}
+            <Button loading={pending} onClick={submit}>
+              추천받기
+            </Button>
+          </div>
           <div className="rounded-card bg-soft p-4 text-sm">
             <p className="font-semibold">입력 예시</p>
             <ul className="mt-2 flex flex-col gap-1 text-muted">
@@ -132,7 +142,12 @@ export function ChatPanel({ variant }: { variant: 'full' | 'compact' }) {
           </Link>
           {messages.length > 0 ? (
             <div className="flex flex-col gap-2">
-              <Button variant="ghost" className="self-start" aria-expanded={historyOpen} onClick={() => setHistoryOpen((v) => !v)}>
+              <Button
+                variant="ghost"
+                className="self-start"
+                aria-expanded={historyOpen}
+                onClick={() => setHistoryOpen((v) => !v)}
+              >
                 {historyOpen ? '대화 이력 접기' : '대화 이력 보기'}
               </Button>
               {historyOpen ? (

@@ -40,23 +40,28 @@
 - persist `version: 3`, `partialize`에 `tutorial` 추가. `migrate(v<3)`: 저장된 `config`가 유효하고 `DEFAULT_CONFIG`와 deepEqual이 아니면 유지, 같으면(손대지 않은 기본값) `null`로 바꾼다. `merge`: `config` 파싱 실패/없음 → `null`; `draft` 파싱 실패 → `config ?? EMPTY_DRAFT`; `tutorial` 형태가 맞지 않으면 초기값.
 - `useHydrated()` 훅(`src/store/useHydrated.ts`): `useLampStore.persist.hasHydrated()`를 `onFinishHydration`으로 구독. 빈 상태를 그리는 컴포넌트는 수화 전에 `bg-soft` 스켈레톤을 그려 기존 방문자에게 "없어요"가 깜빡이지 않게 한다.
 
-### 5.2 튜토리얼 코치 (`features/tutorial/components/TutorialCoach.tsx`, 2026-11-22 개정)
+### 5.2 튜토리얼 코치 (`features/tutorial/components/TutorialCoach.tsx`, 2026-11-24 개정)
 
-> 개정 사유: 홈 상단 체크리스트 카드는 "팝업처럼 떠서 실제 행위를 해야만 넘어가는" 요구와 달라 폐기했다.
+> 개정 사유: 홈 상단 체크리스트 카드(폐기)에 이어, 화면 아래 고정 카드도 "게임 튜토리얼처럼 배경을 어둡게 하고 눌러야 할 곳만 보이게, 팝업은 중앙에" 라는 요구와 달라 비추기(spotlight) 방식으로 바꿨다.
 
 `AppShell`에 마운트되어 모든 화면(`/login` 제외)에 뜬다. 표시 조건: 수화 완료 && `!tutorial.dismissed`.
 
 1. **환영 팝업(모달 `Dialog`)** — `tutorial.started === false`일 때. 제목 "처음 오셨네요", 네 단계 목록, "시작하기"(`startTutorial()` + `/chat` 이동), "건너뛰기"(`dismissTutorial()`). Escape도 건너뛰기.
-2. **코치 카드(비모달, 화면 아래 고정)** — `started` 이후. "튜토리얼 N / 4", 현재 단계 제목과 해야 할 행동 한 문장, 다른 화면에 있으면 이동 버튼(1·2→`/chat`, 3→`/simulate`, 4→`/apply`). **"다음" 버튼은 없다.** `AppShell`은 카드가 버튼을 가리지 않도록 본문 아래 여백을 둔다(`useTutorialCoachActive()`).
-3. **완료 카드** — 네 단계 모두 완료 시 "네 단계를 모두 마쳤어요" + "닫기"(`dismissTutorial()`).
+2. **비추기 오버레이 + 코치 카드**(`TutorialSpotlight.tsx`) — `started` 이후. 화면 전체를 `bg-ink/65`로 가리고(클릭 차단), 지금 눌러야 할 요소만 구멍을 내 밝게 남긴 뒤 깜빡이는 `ring-accent` 테두리를 두른다. 대상은 `data-tutorial` 속성으로 찾는다: 1 `chat-composer`(대화창·홈의 입력창+보내기) · 2 `proposal-card`(추천 카드) · 3 `sim-stage`(미리보기 장면+버튼) · 4 `apply-steps`. 대상이 현재 화면에 없으면 메뉴 링크 `nav:<href>`를 대신 비추고 `navHint`("메뉴에서 "대화창"을 눌러 주세요")를 보여 준다. 그것도 없으면(모바일에서 `/apply` 등) 전체를 가리고 이동 버튼을 보여 준다. 대상은 DOM 변화(MutationObserver)·스크롤·크기 변화를 따라가며, 찾으면 `scrollIntoView({block:'center'})`로 보이게 한다. 카드는 화면 중앙에 두되 대상과 겹치면 아래 → 위 순으로 비키고, 그래도 자리가 없으면 화면 아래에 둔다(`lib/placeCard.ts`). **"다음" 버튼은 없다.**
+3. **완료 카드** — 네 단계 모두 완료 시 전체를 가리고 중앙에 "네 단계를 모두 마쳤어요" + "닫기"(`dismissTutorial()`).
 
 ```
-┌ ● 튜토리얼 2 / 4                       건너뛰기 ┐
-│ 추천 설정 적용하기                                │
-│ 추천 카드에서 물건과 순서를 확인하고 "이 설정 적용"을 │
-│ 눌러 주세요. 마음에 안 들면 다시 말해도 돼요.         │
-│                                   [추천 보기]     │
-└──────────────────────────────────────────────┘
+▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒
+▒▒ ┌───────────── 밝게 남는 대상 ────────────┐ ▒▒
+▒▒ │ [ 예: 우산을 잊지 않게 알려줘          ] │ ▒▒
+▒▒ │                         [ 추천받기 ]   │ ▒▒
+▒▒ └────────────────────────────────────────┘ ▒▒
+▒▒      ┌ (1) 튜토리얼 1 / 4      건너뛰기 ┐    ▒▒
+▒▒      │ 자주 잊는 물건 말하기              │    ▒▒
+▒▒      │ 자주 두고 가는 물건을 적어 보내 … │    ▒▒
+▒▒      │ ● 밝게 표시된 곳에서 해 주세요.     │    ▒▒
+▒▒      └──────────────────────────────┘    ▒▒
+▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒
 ```
 
 - 완료 판정(파생, `features/tutorial/lib/tutorialSteps.ts`): 1 = `proposal !== null || config !== null`(메시지를 보내는 것만으로는 안 되고 추천이 도착해야 함) · 2 = `config !== null` · 3 = `tutorial.simulateVisited` · 4 = `tutorial.applied`. `currentTutorialStep()`은 첫 미완료 단계, 모두 완료면 `null`.

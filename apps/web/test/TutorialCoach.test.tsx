@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DEFAULT_CONFIG } from '@lamp/schema';
 
 const push = vi.fn();
@@ -9,7 +9,12 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push }),
 }));
 
-import { DONE_TITLE, TutorialCoach, TutorialRestart, WELCOME_TITLE } from '@/features/tutorial/components/TutorialCoach';
+import {
+  DONE_TITLE,
+  TutorialCoach,
+  TutorialRestart,
+  WELCOME_TITLE,
+} from '@/features/tutorial/components/TutorialCoach';
 import { INITIAL_TUTORIAL, useLampStore } from '@/store/useLampStore';
 
 beforeEach(() => {
@@ -26,6 +31,9 @@ afterEach(() => {
 });
 
 const coach = () => screen.getByRole('dialog', { name: '튜토리얼' });
+const blockers = () => document.querySelectorAll('[data-tutorial-overlay="blocker"]');
+const ring = () => document.querySelector('[data-tutorial-overlay="ring"]');
+const started = () => useLampStore.setState({ tutorial: { ...INITIAL_TUTORIAL, started: true } });
 
 describe('TutorialCoach', () => {
   it('renders nothing before hydration', () => {
@@ -46,31 +54,76 @@ describe('TutorialCoach', () => {
     expect(coach().textContent).toContain('자주 잊는 물건 말하기');
   });
 
+  it('spotlights the step target when it is on the page: four dimmed sides, a ring, no navigation button', async () => {
+    started();
+    render(
+      <>
+        <form data-tutorial="chat-composer" />
+        <a data-tutorial="nav:/chat">대화창</a>
+        <TutorialCoach />
+      </>,
+    );
+    await waitFor(() => expect(blockers()).toHaveLength(4));
+    expect(ring()).not.toBeNull();
+    expect(coach().textContent).toContain('자주 두고 가는 물건을 적어');
+    expect(coach().textContent).toContain('밝게 표시된 곳에서 해 주세요');
+    expect(screen.queryByRole('button', { name: '대화창 열기' })).toBeNull();
+  });
+
+  it('spotlights the menu link with a navigation hint when the target is on another page', async () => {
+    started();
+    pathname = '/customize';
+    render(
+      <>
+        <a data-tutorial="nav:/chat">대화창</a>
+        <TutorialCoach />
+      </>,
+    );
+    await waitFor(() => expect(blockers()).toHaveLength(4));
+    expect(coach().textContent).toContain('메뉴에서 "대화창"을 눌러 주세요');
+    expect(screen.queryByRole('button', { name: '대화창 열기' })).toBeNull();
+  });
+
+  it('dims the whole screen and offers the navigation button when nothing can be spotlighted', () => {
+    started();
+    pathname = '/customize';
+    render(<TutorialCoach />);
+    expect(blockers()).toHaveLength(1);
+    expect(ring()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '대화창 열기' }));
+    expect(push).toHaveBeenCalledWith('/chat');
+  });
+
+  it('picks up a target that appears later, e.g. the proposal card arriving', async () => {
+    started();
+    pathname = '/chat';
+    const { rerender } = render(<TutorialCoach />);
+    expect(blockers()).toHaveLength(1);
+    act(() => useLampStore.getState().setProposal(DEFAULT_CONFIG));
+    expect(coach().textContent).toContain('2 / 4');
+    rerender(
+      <>
+        <div data-tutorial="proposal-card" />
+        <TutorialCoach />
+      </>,
+    );
+    await waitFor(() => expect(blockers()).toHaveLength(4));
+  });
+
   it('has no 다음 button: the step only advances when the real action happened', () => {
-    useLampStore.setState({ tutorial: { ...INITIAL_TUTORIAL, started: true } });
+    started();
     pathname = '/chat';
     render(<TutorialCoach />);
     expect(screen.queryByRole('button', { name: /다음/ })).toBeNull();
-    // On the step's own page there is no navigation button either.
     expect(screen.queryByRole('button', { name: '대화창 열기' })).toBeNull();
     expect(coach().textContent).toContain('1 / 4');
-    // A proposal arriving (the real action) moves to step 2.
     act(() => useLampStore.getState().setProposal(DEFAULT_CONFIG));
     expect(coach().textContent).toContain('2 / 4');
     expect(coach().textContent).toContain('추천 설정 적용하기');
-    // Applying it (the real action) moves to step 3 and points to the preview page.
     act(() => useLampStore.getState().acceptProposal());
     expect(coach().textContent).toContain('3 / 4');
     fireEvent.click(screen.getByRole('button', { name: '미리보기 열기' }));
     expect(push).toHaveBeenCalledWith('/simulate');
-  });
-
-  it('shows the navigation button only when away from the step page', () => {
-    useLampStore.setState({ tutorial: { ...INITIAL_TUTORIAL, started: true } });
-    pathname = '/customize';
-    render(<TutorialCoach />);
-    fireEvent.click(screen.getByRole('button', { name: '대화창 열기' }));
-    expect(push).toHaveBeenCalledWith('/chat');
   });
 
   it('step 4 offers 여기서 마치기; all done shows the completion card and 닫기 dismisses', () => {
@@ -89,9 +142,11 @@ describe('TutorialCoach', () => {
     expect(screen.getByRole('button', { name: '여기서 마치기' })).toBeTruthy();
     act(() => useLampStore.getState().markApplied());
     expect(screen.getByText(DONE_TITLE)).toBeTruthy();
+    expect(blockers()).toHaveLength(1);
     expect(screen.queryByText('튜토리얼 다시 보기')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '닫기' }));
     expect(screen.queryByRole('dialog', { name: '튜토리얼' })).toBeNull();
+    expect(blockers()).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: '튜토리얼 다시 보기' }));
     expect(screen.getByText(WELCOME_TITLE)).toBeTruthy();
   });

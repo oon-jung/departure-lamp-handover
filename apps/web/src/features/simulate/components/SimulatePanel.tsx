@@ -63,7 +63,7 @@ function ConfiguredSimulate({ draft }: { draft: LampConfig }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      <div data-tutorial="sim-stage" className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="flex flex-col gap-4">
           <LampScene
             pan={player.frame.pan}

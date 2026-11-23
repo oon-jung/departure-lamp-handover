@@ -13,12 +13,17 @@ export interface PlanCardProps {
 
 export function PlanCard({ config, quote, onAccept }: PlanCardProps) {
   const rows: [string, string][] = [
-    ['안내 순서', selectEnabledItems(config).map((i) => i.label).join(' → ')],
+    [
+      '안내 순서',
+      selectEnabledItems(config)
+        .map((i) => i.label)
+        .join(' → '),
+    ],
     ['움직임', INTENSITY_LABELS[config.behaviors.missingItem.intensity]],
     ['재알림', `${config.timing.repeatIntervalMs / 1000}초 후`],
   ];
   return (
-    <Card className="flex flex-col gap-4">
+    <Card data-tutorial="proposal-card" className="flex flex-col gap-4">
       {quote ? <p className="rounded-card bg-soft p-3 text-sm text-muted">“{quote}”</p> : null}
       <dl className="flex flex-col gap-2 text-sm">
         {rows.map(([k, v]) => (
@@ -28,7 +33,10 @@ export function PlanCard({ config, quote, onAccept }: PlanCardProps) {
           </div>
         ))}
       </dl>
-      <Link href="/simulate" className="inline-flex min-h-11 items-center text-sm text-accent underline">
+      <Link
+        href="/simulate"
+        className="inline-flex min-h-11 items-center text-sm text-accent underline"
+      >
         미리보기에서 확인
       </Link>
       <p className="text-sm text-muted">확인 후 적용하면 설정에 저장됩니다.</p>

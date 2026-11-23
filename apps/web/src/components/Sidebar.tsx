@@ -29,6 +29,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
         key={item.href}
         href={item.href}
         aria-current={current ? 'page' : undefined}
+        data-tutorial={`nav:${item.href}`}
         onClick={(e) => {
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; // let the browser open new tabs
           e.preventDefault();
@@ -50,7 +51,9 @@ export function Sidebar({ onNavigate }: SidebarProps) {
             <p className="text-xs tracking-widest text-muted">PERSONAL DEPARTURE</p>
           </div>
           <nav aria-label="주 메뉴" className="flex flex-col gap-1">
-            {NAV_ITEMS.map((i) => renderItem(i, 'flex min-h-[44px] items-center rounded-card px-3 text-sm'))}
+            {NAV_ITEMS.map((i) =>
+              renderItem(i, 'flex min-h-[44px] items-center rounded-card px-3 text-sm'),
+            )}
           </nav>
         </div>
         <p className="text-xs text-muted">작은 몸짓으로 가벼운 출발을.</p>
