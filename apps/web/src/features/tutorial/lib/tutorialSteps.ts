@@ -17,6 +17,11 @@ export interface TutorialStep {
   target: string;
   /** 다른 화면에서 메뉴 링크를 비출 때의 안내. */
   navHint: string;
+  /**
+   * `target` 안에서 실제로 눌러야 할 요소의 `data-tutorial` 값.
+   * 대상이 화면보다 커서 카드가 들어갈 자리가 없으면 이 요소만 비춘다(휴대폰의 추천 카드).
+   */
+  focus?: string;
 }
 
 /** 사이드바·하단 메뉴 링크의 `data-tutorial` 값. */
@@ -41,6 +46,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     href: '/chat',
     action: '추천 보기',
     target: 'proposal-card',
+    focus: 'proposal-apply',
     navHint: '추천 카드는 대화창에 있어요. 메뉴에서 "대화창"을 눌러 주세요.',
   },
   {
@@ -50,6 +56,7 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
     href: '/simulate',
     action: '미리보기 열기',
     target: 'sim-stage',
+    focus: 'sim-controls',
     navHint: '메뉴에서 "미리보기"를 눌러 주세요.',
   },
   {

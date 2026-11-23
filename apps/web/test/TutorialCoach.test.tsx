@@ -70,6 +70,48 @@ describe('TutorialCoach', () => {
     expect(screen.queryByRole('button', { name: '대화창 열기' })).toBeNull();
   });
 
+  it('lights only the apply button when the proposal card is taller than the screen', async () => {
+    useLampStore.setState({
+      proposal: DEFAULT_CONFIG,
+      tutorial: { ...INITIAL_TUTORIAL, started: true },
+    });
+    pathname = '/chat';
+    render(
+      <>
+        <div data-tutorial="proposal-card">
+          <button type="button" data-tutorial="proposal-apply">
+            이 설정 적용
+          </button>
+        </div>
+        <TutorialCoach />
+      </>,
+    );
+    const card = document.querySelector<HTMLElement>('[data-tutorial="proposal-card"]')!;
+    const button = screen.getByRole('button', { name: '이 설정 적용' });
+    const box = (top: number, height: number) =>
+      ({
+        top,
+        left: 16,
+        width: 358,
+        height,
+        right: 374,
+        bottom: top + height,
+        x: 16,
+        y: top,
+        toJSON() {},
+      }) as DOMRect;
+    // 화면(768px)보다 긴 카드가 위로 스크롤된 상태, 버튼은 화면 아래쪽에 보인다.
+    card.getBoundingClientRect = () => box(-500, 1200);
+    button.getBoundingClientRect = () => box(640, 44);
+    window.dispatchEvent(new Event('resize'));
+
+    await waitFor(() => expect(ring()?.getAttribute('data-tutorial-spot')).toBe('focus'));
+    const style = (ring() as HTMLElement).style;
+    expect(style.top).toBe(`${640 - 8}px`);
+    expect(style.height).toBe(`${44 + 16}px`);
+    expect(coach().textContent).toContain('튜토리얼 2 / 4');
+  });
+
   it('spotlights the menu link with a navigation hint when the target is on another page', async () => {
     started();
     pathname = '/customize';

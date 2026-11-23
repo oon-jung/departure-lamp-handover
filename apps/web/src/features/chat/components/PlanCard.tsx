@@ -40,7 +40,12 @@ export function PlanCard({ config, quote, onAccept }: PlanCardProps) {
         미리보기에서 확인
       </Link>
       <p className="text-sm text-muted">확인 후 적용하면 설정에 저장됩니다.</p>
-      <Button variant="primary" className="w-full" onClick={onAccept}>
+      <Button
+        variant="primary"
+        className="w-full"
+        data-tutorial="proposal-apply"
+        onClick={onAccept}
+      >
         이 설정 적용
       </Button>
     </Card>

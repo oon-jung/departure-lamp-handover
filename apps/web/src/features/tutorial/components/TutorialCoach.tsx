@@ -84,12 +84,12 @@ function StepCard({ step }: { step: TutorialStep }) {
   const router = useRouter();
   const dismissTutorial = useLampStore((s) => s.dismissTutorial);
   const index = TUTORIAL_STEPS.indexOf(step);
-  const target = useTutorialTarget([step.target, navTarget(step.href)]);
+  const target = useTutorialTarget([step.target, navTarget(step.href)], step.focus);
   const spotlightingNav = target.key === navTarget(step.href);
   const showNavButton = target.rect === null && pathname !== step.href;
 
   return (
-    <TutorialSpotlight rect={target.rect}>
+    <TutorialSpotlight target={target}>
       <section
         role="dialog"
         aria-label="튜토리얼"
@@ -147,7 +147,7 @@ function StepCard({ step }: { step: TutorialStep }) {
 function DoneCard() {
   const dismissTutorial = useLampStore((s) => s.dismissTutorial);
   return (
-    <TutorialSpotlight rect={null}>
+    <TutorialSpotlight target={null}>
       <section
         role="dialog"
         aria-label="튜토리얼"

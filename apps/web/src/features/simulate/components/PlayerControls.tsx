@@ -24,7 +24,7 @@ export function formatTime(ms: number): string {
 
 export function PlayerControls(p: PlayerControlsProps) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div data-tutorial="sim-controls" className="flex flex-wrap items-center gap-2">
       <Button variant="secondary" onClick={p.onToggle}>
         {p.playing ? '일시정지' : '재생'}
       </Button>

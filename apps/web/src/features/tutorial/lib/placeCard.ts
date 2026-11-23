@@ -8,6 +8,8 @@ export interface SpotRect {
 
 /** 밝게 비추는 구멍이 대상보다 이만큼 넓다. */
 export const SPOT_PAD = 8;
+/** 구멍 테두리의 모서리 반지름. 카드(`--radius-card` 12px)와 동심이 되도록 여백만큼 더 크다. */
+export const RING_RADIUS = 12 + SPOT_PAD;
 const GAP = 16;
 
 export type CardPos = { top: number } | { bottom: number };
@@ -38,4 +40,32 @@ export function placeCard(
   if (r.bottom + GAP + cardH <= vh) return { top: r.bottom + GAP };
   if (r.top - GAP - cardH >= 0) return { top: r.top - GAP - cardH };
   return { bottom: GAP };
+}
+
+/** 코치 카드가 지금 위치의 대상과 겹치지 않게 놓일 수 있는지. (`placeCard`의 마지막 선택지만 겹친다.) */
+export function cardFitsAround(
+  rect: SpotRect,
+  vw: number,
+  vh: number,
+  cardW: number,
+  cardH: number,
+): boolean {
+  return !('bottom' in placeCard(rect, vw, vh, cardW, cardH));
+}
+
+/**
+ * 실제로 비출 사각형. 대상 전체를 비추고도 카드가 겹치지 않게 놓이면 대상을, 아니면(휴대폰에서
+ * 추천 카드처럼 화면을 거의 다 차지할 때) 눌러야 할 버튼(`focus`)만 비춘다. 그래야 카드가 버튼을 덮지 않는다.
+ */
+export function chooseSpot(
+  rect: SpotRect | null,
+  focus: SpotRect | null,
+  vw: number,
+  vh: number,
+  cardW: number,
+  cardH: number,
+): 'target' | 'focus' | null {
+  if (!rect) return null;
+  if (focus && !cardFitsAround(rect, vw, vh, cardW, cardH)) return 'focus';
+  return 'target';
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeCard } from '@/features/tutorial/lib/placeCard';
+import { cardFitsAround, chooseSpot, placeCard } from '@/features/tutorial/lib/placeCard';
 
 const VW = 1000;
 const VH = 800;
@@ -30,5 +30,31 @@ describe('placeCard', () => {
   it('falls to the bottom edge when the target fills the screen', () => {
     const rect = { top: 10, left: 10, width: 980, height: 780 };
     expect(placeCard(rect, VW, VH, CARD_W, CARD_H)).toEqual({ bottom: 16 });
+  });
+});
+
+describe('chooseSpot', () => {
+  const button = { top: 600, left: 40, width: 300, height: 44 };
+
+  it('lights nothing without a target', () => {
+    expect(chooseSpot(null, button, VW, VH, CARD_W, CARD_H)).toBeNull();
+  });
+
+  it('lights the whole target when the card can sit beside it without overlapping', () => {
+    const card = { top: 100, left: 20, width: 340, height: 400 };
+    expect(cardFitsAround(card, VW, VH, CARD_W, CARD_H)).toBe(true);
+    expect(chooseSpot(card, button, VW, VH, CARD_W, CARD_H)).toBe('target');
+  });
+
+  it('lights only the button when the card would have to cover the target (phone, target centered)', () => {
+    // 660px 화면에 361px 카드가 가운데 있으면 위(150px)·아래(142px) 어디에도 250px 카드가 못 들어간다.
+    const card = { top: 150, left: 16, width: 358, height: 361 };
+    expect(cardFitsAround(card, 390, 660, 358, 250)).toBe(false);
+    expect(chooseSpot(card, button, 390, 660, 358, 250)).toBe('focus');
+  });
+
+  it('still lights the whole target when there is no button to fall back to', () => {
+    const card = { top: 150, left: 16, width: 358, height: 361 };
+    expect(chooseSpot(card, null, 390, 660, 358, 250)).toBe('target');
   });
 });
