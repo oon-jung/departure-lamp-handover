@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo } from 'react';
-import { Html, useGLTF } from '@react-three/drei';
+import { useGLTF } from '@react-three/drei';
 import { SpotLight, type SkinnedMesh } from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {
@@ -10,13 +10,14 @@ import {
   resolveItemModels,
 } from '../lib/gltfPose';
 import type { LampModelProps } from './LampModel';
+import { TextSprite } from './TextSprite';
 
 export const LAMP_GLB_URL = '/models/lamp.glb';
 
 const INDICES = [0, 1, 2] as const;
 const ITEM_Z = 0.02;
-const LABEL_Y = 0.03;
-const LABEL_Z = 0.12;
+const LABEL_Y = 0.07;
+const LABEL_Z = 0.1;
 const COLOR_ACCENT = '#3E6455';
 
 if (typeof window !== 'undefined') useGLTF.preload(LAMP_GLB_URL);
@@ -93,17 +94,11 @@ export function GltfLampModel({
       )}
       {INDICES.map((i) =>
         itemLabels[i] ? (
-          <Html
+          <TextSprite
             key={`label-${i}`}
+            text={itemLabels[i]}
             position={[PAD_X[i], LABEL_Y, LABEL_Z]}
-            center
-            distanceFactor={1.2}
-            style={{ pointerEvents: 'none' }}
-          >
-            <span className="whitespace-nowrap rounded-card bg-surface/90 px-1.5 py-0.5 text-[10px] font-semibold text-ink">
-              {itemLabels[i]}
-            </span>
-          </Html>
+          />
         ) : null,
       )}
     </group>

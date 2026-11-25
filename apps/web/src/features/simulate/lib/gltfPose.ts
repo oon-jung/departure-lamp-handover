@@ -26,6 +26,8 @@ export const PERSON_AT_DOOR = [1.35, -0.9, 0] as const;
  */
 const PAN_SIGN = -1;
 const DOOR_SIGN = -1;
+/** 틸트 rest(서보 90°)에서 머리가 책상 쪽으로 숙이는 기본 각. 블렌더 대기 포즈(0.31 rad)보다 더 숙여 책상 앞쪽을 본다(0.7 rad ≈ 40°). 서보 110°면 받침판에 닿는다. */
+export const TILT_REST_RAD = 0.7;
 
 type Slots<T> = [T, T, T];
 
@@ -96,7 +98,7 @@ export function applyLampPose(scene: Object3D, pose: LampPose): void {
   const tilt = scene.getObjectByName('Tilt');
   if (tilt) {
     const base = remember(tilt.userData, 'restRotX', tilt.rotation.x);
-    tilt.rotation.x = base + tiltToRad(pose.tilt);
+    tilt.rotation.x = base + TILT_REST_RAD + tiltToRad(pose.tilt);
   }
 
   const models = resolveItemModels(pose.itemIds);

@@ -39,8 +39,9 @@ export function __resetWebGLProbeForTests(): void {
 const subscribeNever = () => () => {};
 
 /** lamp.blend의 Camera / CameraTarget 위치(three 좌표). */
-const CAMERA_FAR: [number, number, number] = [1.15, 0.85, 1.75];
-const CAMERA_NEAR: [number, number, number] = [0.55, 0.45, 0.85];
+// 블렌더 Camera(1.15, 0.85, 1.75)는 방 전체용이라 램프가 작아, 같은 방향에서 더 가깝게 둔다.
+const CAMERA_FAR: [number, number, number] = [0.8, 0.62, 1.2];
+const CAMERA_NEAR: [number, number, number] = [0.5, 0.4, 0.75];
 const CAMERA_TARGET: [number, number, number] = [0.12, 0.18, -0.05];
 
 /** OrbitControls가 없을 때(홈 미리보기) 카메라를 램프 쪽으로 돌린다. */

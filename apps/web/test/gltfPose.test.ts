@@ -21,6 +21,7 @@ import {
   cloneLampMaterials,
   resolveItemModels,
   type LampPose,
+  TILT_REST_RAD,
 } from '@/features/simulate/lib/gltfPose';
 import { doorToRad, panToRad, tiltToRad } from '@/features/simulate/lib/pose';
 
@@ -87,11 +88,11 @@ describe('applyLampPose', () => {
     // 받침판 0(x<0)을 보려면 +Z를 보던 머리가 -X 쪽으로 돌아야 하므로 요 각도는 음수.
     expect(byName('Pan').rotation.y).toBeCloseTo(-panToRad(50));
     expect(byName('Pan').rotation.y).toBeLessThan(0);
-    expect(byName('Tilt').rotation.x).toBeCloseTo(TILT_REST_X + tiltToRad(110));
+    expect(byName('Tilt').rotation.x).toBeCloseTo(TILT_REST_X + TILT_REST_RAD + tiltToRad(110));
     // 다시 적용해도 rest가 누적되지 않는다.
     applyLampPose(scene, { ...rest, pan: 90, tilt: 90 });
     expect(byName('Pan').rotation.y).toBeCloseTo(0);
-    expect(byName('Tilt').rotation.x).toBeCloseTo(TILT_REST_X);
+    expect(byName('Tilt').rotation.x).toBeCloseTo(TILT_REST_X + TILT_REST_RAD);
   });
 
   it('turns the head toward pad 0 in world space when pan is the slot-0 angle', () => {
