@@ -416,7 +416,7 @@ Figma 04 Design System의 컴포넌트 15종(Button, Text Field, Dropdown, Slide
 | `ItemsPanel` | `features/customize/` | 물건 3행: 알림 토글, 이름·받침판 수정, ↑↓ 순서 (Item List, Toggle). 드래그 대신 버튼(접근성 핸드오프 11) |
 | `DetailTabs` → `AlertBehaviorTab`, `LightTab`, `SpeedRepeatTab`, `DirectionTab` | `features/customize/` | 알림 동작(상황 토글 = `motion` ↔ `'none'`, 움직임 스타일 = `intensity`), 조명(`led`, `idle.ledBrightness`, OLED 표시), 속도와 반복(`repeat`, `durationMs`, `timing.*`), 물건 방향(`calibration`, 연결 시 `setServo` 라이브) (Tabs, Slider) |
 | `SaveBar`, `ConfigIssues` | `features/customize/` | 취소 / 저장 버튼, 스키마 위반 안내 |
-| `LampScene`, `LampModel` | `features/simulate/` | R3F. 1차는 프리미티브(베이스 원기둥·하박·상박·헤드 원뿔), 2차는 Blender glTF(§5.6). 받침판 3칸 + remaining 물건 + 문 1차 완료(프리미티브, WebGL 폴백) |
+| `LampScene`, `LampModel` | `features/simulate/` | R3F. 1차는 프리미티브(베이스 원기둥·하박·상박·헤드 원뿔), 2차는 Blender glTF(§5.6). 받침판 3칸 + remaining 물건 + 문 1차 완료(프리미티브, WebGL 폴백). 2차 glb 완료(2026-11-25) |
 | `ScenarioButtons`, `ScenarioPicker`, `PlayerControls`, `SimulatePanel` | `features/simulate/` | 상황 테스트 버튼 6개(이벤트 즉시 주입) + 프리셋 재생, 일시정지 · 확대 · 회전 (Simulation Controls) |
 | `OwnerGate`, `LoginForm` | `features/auth/` | `/apply` 보호 안내, 소유자 로그인 (§4.4) |
 | `ApplySteps`, `DeviceConnection`, `SensorCheck`, `DeviceStatus` | `features/apply/` | 단계 1~5, 연결 상태(Device Connection 4상태), 센서 스냅샷 + 동작 테스트 + arm, 이벤트 로그 |
@@ -463,18 +463,21 @@ UX/UI 제작 분담 (0.4): 와이어프레임 · 하이파이 · 디자인 시�
 
 Unity·Unreal은 쓰지 않는다. Unity WebGL은 빌드가 수십 MB라 QR로 들어온 방문자에게 느리고 React 상태·Web Serial과 잇기 어렵다. Unreal은 웹 배포가 사실상 안 된다. three.js(R3F)로도 Blender 모델을 그대로 쓸 수 있다.
 
-**Blender 작업 규칙**
-- 램프를 네 파츠로 나눈다: `Base`(고정), `Arm_Lower`, `Arm_Upper`, `Head`. 실물 개조(§6.3)와 같은 관절 구조다.
-- 회전 파츠의 원점(origin)을 관절 축에 둔다. `Base` 위 `Pan_Pivot` 빈 오브젝트(Empty)에 기둥 전체를 자식으로, `Head`의 원점은 틸트 관절에.
-- 받침판 3칸 `Pad_0`, `Pad_1`, `Pad_2`(= switchIndex), 물건 `Item_Wallet`, `Item_Keys`, `Item_Umbrella`, 문 `Door`(원점은 경첩), 서랍·책상은 `Desk` 묶음. 이름은 코드에서 그대로 찾으므로 바꾸지 않는다.
-- 트랜스폼 적용(Ctrl+A → All), 단위 미터, 램프 높이 약 0.4 m. 머티리얼은 Principled BSDF만, 텍스처는 2K 이하.
-- 내보내기: glTF Binary(.glb), +Y Up, Draco 압축, 애니메이션 없음(동작은 엔진 키프레임이 만든다). 파일은 `apps/web/public/models/lamp.glb`, 목표 5 MB 이하.
+**Blender 작업 규칙** (원본 `hardware/lamp.blend`, Blender 5.3, 2026-11-25 실제 모델 이름)
+- 램프는 아마추어 `LampRig` 하나에 뼈 `Root` → `Pan` → `Tilt`. 램프 메시 16개가 `Pan`/`Tilt` 버텍스 그룹으로 스킨된다. `Pan` 뼈 로컬 Y = 수직(요), `Tilt` 뼈 로컬 X = 피치(glb에서 `Tilt` rest 회전은 X 90°이고 그 위에 더한다).
+- 받침판 `Pad0..2`(= switchIndex)와 표시 LED `PadLed0..2`(재질 이름 같음), 물건 `Item_wallet`, `Item_keys`, `Item_umbrella`(Empty + 자식 메시, three x = −0.38 / 0 / +0.38).
+- 램프 빛 `Bulb`, `LedRing`, `ShadeInner`, `LightBeam`(재질 이름 = 메시 이름, `LightBeam`은 반투명 원뿔). OLED 화면 자리 `OledScreen`(글자는 웹 오버레이가 그린다).
+- 문 경첩 `DoorPivot`(자식 `DoorPanel`, `DoorHandle`), 사람 `Person`(문 열림일 때만 보임). 방(`Floor`, `WallBack`, `WallLeft`, `Console*`, `Frame*` 등)은 그대로 둔다.
+- 이름은 코드(`features/simulate/lib/gltfPose.ts` 상수)에서 그대로 찾으므로 바꾸지 않는다. 단위 미터, 램프 높이 0.445 m.
+- 내보내기: `tools/export-lamp-glb.sh`(Blender 헤드리스, `tools/export_lamp_glb.py`). glTF Binary, +Y Up, Draco 없음, 애니메이션 없음(동작은 엔진 키프레임이 만든다), 카메라·조명·`OLED_*`·`Label_*` 제외. 파일은 `apps/web/public/models/lamp.glb`(약 0.57 MB, 목표 2 MB 이하).
 
 **R3F 연결**
-- `useGLTF('/models/lamp.glb')`로 불러오고 `nodes.Pan_Pivot.rotation.y = pan`, `nodes.Head.rotation.x = tilt`(각도 → 라디안, 캘리브레이션 rest 90°를 모델의 정면으로 매핑).
-- `Item_*`는 시나리오의 remaining 값으로 `visible` 토글. `Door.rotation.y`는 door open 이벤트로 0 → 70°.
-- 조명: 헤드 안 `SpotLight` intensity ∝ keyframe `led`.
-- glb가 없으면 1차 프리미티브 모델로 폴백한다(`LampModel`이 두 구현을 같은 props로 받음).
+- `GltfLampModel`이 `useGLTF('/models/lamp.glb')`로 읽고 `SkeletonUtils.clone`으로 복제한 뒤(발광 재질도 복제), 순수 함수 `applyLampPose(scene, pose)`가 이름으로 노드를 찾아 쓴다. 캐시 원본은 바꾸지 않는다.
+- `Pan.rotation.y = −panToRad(pan)`(받침판 0이 −x에 있어 부호 반전), `Tilt.rotation.x = rest + tiltToRad(tilt)`. `DoorPivot.rotation.y = −doorToRad(open)`(블렌더 애니메이션 방향).
+- `resolveItemModels(itemIds)`가 받침판마다 물건 모델을 고른다(같은 모델은 한 번만, 이어폰·직접 입력은 기본 상자). remaining인 물건만 보인다. 라벨은 drei `Html`로 받침판 앞에 한국어로 그린다.
+- 조명: 발광 재질 `emissiveIntensity = 처음 값 × led/100`(0이면 `LightBeam` 숨김), `Tilt` 뼈 아래 `SpotLight`(`LampSpot`) intensity = led/100 × 4. `PadLed*`는 remaining이면 켜진다.
+- `LampModel`은 ErrorBoundary + Suspense로 감싸 glb가 없거나 로딩에 실패하면 1차 프리미티브 모델(`PrimitiveLampModel`)로 폴백한다(같은 props).
+- 카메라·OrbitControls target은 블렌더 `Camera`/`CameraTarget` 위치를 상수로 쓴다.
 
 담당: 모델링은 트랙 D, 연결은 트랙 B. 모델 교체는 코드 변경 없이 `lamp.glb`만 바꾸면 되도록 한다.
 

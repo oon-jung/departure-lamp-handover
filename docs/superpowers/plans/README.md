@@ -8,6 +8,7 @@
 | Plan 3 — Simulation 1차 + Claude 채팅 | [2026-11-21-lamp-sim-claude.md](2026-11-21-lamp-sim-claude.md) | Claude 어댑터(`propose_lamp_plan`), 시뮬 순수 계층·재생 훅, R3F `LampModel`/`LampScene`, `/simulate`, 홈 `LampScene` | A+B | 병합됨 (master, 2026-11-21) |
 | Plan 3b — 무료 LLM 공급자 | [2026-11-21-lamp-llm-compat.md](2026-11-21-lamp-llm-compat.md) | OpenAI 호환 어댑터, Gemini·Ollama 프리셋 | A | 병합됨 (master, 2026-11-21) |
 | Plan 5 — 첫 방문 빈 상태 + 행동 잠금 튜토리얼 | [2026-11-22-lamp-first-run.md](2026-11-22-lamp-first-run.md) | config null, 안내 카드 4단계, 물건 추가·삭제, 설정 없음 프롬프트 | A | 구현 완료 (리뷰 대기, 2026-11-22) |
+| Plan 6 — Blender 램프 모델(glTF) | [2026-11-25-lamp-gltf-model.md](2026-11-25-lamp-gltf-model.md) | `lamp.blend` → glb 내보내기 스크립트, `applyLampPose`, `GltfLampModel` + 프리미티브 폴백, 실측 카메라 | B | 구현 완료 (시각 확인 대기, 2026-11-25) |
 | Plan 4 — Firmware | `2026-11-xx-lamp-firmware.md` | Sensors, StateMachine, MotionPlayer, Actuators, 전체 SerialProtocol, NVS, HIL 확인 | C | 미작성 (2주차 착수 시) |
 
 후속 계획은 Foundation이 만든 인터페이스를 사용하며, 벡터 재생성 없이 `@lamp/schema`를 바꾸지 않는다.
