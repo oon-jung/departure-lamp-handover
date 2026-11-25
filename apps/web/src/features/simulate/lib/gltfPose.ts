@@ -1,5 +1,5 @@
 import type { ItemId } from '@lamp/schema';
-import type { Material, Mesh, MeshStandardMaterial, Object3D } from 'three';
+import type { Light, Material, Mesh, MeshStandardMaterial, Object3D } from 'three';
 import { doorToRad, ledToIntensity, panToRad, tiltToRad } from './pose';
 
 /** 받침판 0·1·2의 three x 좌표 (lamp.blend 실측). */
@@ -13,6 +13,9 @@ export const GLOW_NAMES = ['Bulb', 'LedRing', 'ShadeInner', 'LightBeam'] as cons
 export const PAD_LED_NAMES = ['PadLed0', 'PadLed1', 'PadLed2'] as const;
 /** PadLed 켜짐 세기. */
 export const PAD_LED_EMISSIVE = 3;
+/** GltfLampModel이 Tilt 뼈 아래에 붙이는 스포트라이트 이름과 최대 세기. */
+export const LAMP_SPOT_NAME = 'LampSpot';
+export const SPOT_INTENSITY = 4;
 /** 문이 열렸을 때 사람이 서는 자리 (블렌더 애니메이션 frame 932 위치를 three 좌표로). */
 export const PERSON_AT_DOOR = [1.35, -0.9, 0] as const;
 
@@ -116,6 +119,8 @@ export function applyLampPose(scene: Object3D, pose: LampPose): void {
     const base = remember(mat.userData, 'baseEmissive', mat.emissiveIntensity);
     mat.emissiveIntensity = base * level;
   }
+  const spot = scene.getObjectByName(LAMP_SPOT_NAME) as Light | undefined;
+  if (spot?.isLight) spot.intensity = level * SPOT_INTENSITY;
   const beam = scene.getObjectByName('LightBeam');
   if (beam) beam.visible = level > 0;
 

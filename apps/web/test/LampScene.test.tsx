@@ -4,8 +4,16 @@ import { cleanup, render, screen } from '@testing-library/react';
 vi.mock('@react-three/fiber', () => ({
   Canvas: () => <div data-testid="canvas" />,
   useFrame: () => {},
+  useThree: () => ({}),
 }));
-vi.mock('@react-three/drei', () => ({ OrbitControls: () => null }));
+vi.mock('@react-three/drei', async () => {
+  const { Group: G } = await import('three');
+  return {
+    OrbitControls: () => null,
+    Html: () => null,
+    useGLTF: Object.assign(() => ({ scene: new G() }), { preload: () => {} }),
+  };
+});
 
 import { renderToString } from 'react-dom/server';
 import { Group, Object3D, Vector3 } from 'three';
@@ -23,6 +31,7 @@ const base: LampSceneProps = {
   remaining: [true, true, true],
   doorOpen: false,
   itemLabels: ['Wallet', 'Keys', 'Umbrella'],
+  itemIds: ['wallet', 'keys', 'umbrella'],
   oledText: null,
 };
 
@@ -54,7 +63,7 @@ describe('LampScene', () => {
       (() => ({})) as unknown as HTMLCanvasElement['getContext'],
     );
     render(<LampScene {...base} />);
-    expect(await screen.findByTestId("canvas")).toBeTruthy();
+    expect(await screen.findByTestId('canvas')).toBeTruthy();
     expect(screen.queryByText(/3D 미리보기를 표시할 수 없어요/)).toBeNull();
   });
 

@@ -7,13 +7,16 @@ import {
   MeshStandardMaterial,
   Object3D,
   Quaternion,
+  SpotLight,
   Vector3,
 } from 'three';
 import {
   GLOW_NAMES,
+  LAMP_SPOT_NAME,
   PAD_LED_EMISSIVE,
   PAD_X,
   PERSON_AT_DOOR,
+  SPOT_INTENSITY,
   applyLampPose,
   cloneLampMaterials,
   resolveItemModels,
@@ -123,6 +126,16 @@ describe('applyLampPose', () => {
     applyLampPose(scene, { ...rest, led: 100 });
     expect(mat('Bulb').emissiveIntensity).toBeCloseTo(9.5);
     expect(byName('LightBeam').visible).toBe(true);
+  });
+
+  it('sets the spotlight under Tilt from led, and to 0 when off', () => {
+    const spot = new SpotLight();
+    spot.name = LAMP_SPOT_NAME;
+    byName('Tilt').add(spot);
+    applyLampPose(scene, { ...rest, led: 50 });
+    expect(spot.intensity).toBeCloseTo(SPOT_INTENSITY * 0.5);
+    applyLampPose(scene, { ...rest, led: 0 });
+    expect(spot.intensity).toBe(0);
   });
 
   it('lights pad LEDs for remaining items and opens the door with the person', () => {

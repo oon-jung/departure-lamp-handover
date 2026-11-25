@@ -1,6 +1,8 @@
-import { useMemo } from 'react';
+import { Component, Suspense, useMemo, type ReactNode } from 'react';
+import type { ItemId } from '@lamp/schema';
 import { Object3D } from 'three';
 import { doorToRad, ledToIntensity, panToRad, tiltToRad } from '../lib/pose';
+import { GltfLampModel } from './GltfLampModel';
 
 // 3D 머티리얼 색은 globals.css @theme 토큰과 같은 값.
 const COLOR_ACCENT = '#3E6455';
@@ -20,9 +22,42 @@ export interface LampModelProps {
   remaining: [boolean, boolean, boolean];
   doorOpen: boolean;
   itemLabels: [string, string, string];
+  itemIds: [ItemId | null, ItemId | null, ItemId | null];
 }
 
-export function LampModel({ pan, tilt, led, remaining, doorOpen }: LampModelProps) {
+/** glb가 없거나 로딩에 실패하면 fallback(프리미티브 모델)을 그리고 경고를 한 번 남긴다. */
+export class GlbErrorBoundary extends Component<
+  { fallback: ReactNode; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch() {
+    console.warn('lamp.glb 로딩 실패, 기본 모델로 표시');
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+/** Blender glb 모델. 로딩 중이거나 실패하면 프리미티브 모델로 대신 그린다. */
+export function LampModel(props: LampModelProps) {
+  const fallback = <PrimitiveLampModel {...props} />;
+  return (
+    <GlbErrorBoundary fallback={fallback}>
+      <Suspense fallback={fallback}>
+        <GltfLampModel {...props} />
+      </Suspense>
+    </GlbErrorBoundary>
+  );
+}
+
+export function PrimitiveLampModel({ pan, tilt, led, remaining, doorOpen }: LampModelProps) {
   const intensity = ledToIntensity(led);
   // 스포트라이트 타깃은 Head의 자식이어야 틸트를 따라간다.
   const target = useMemo(() => new Object3D(), []);

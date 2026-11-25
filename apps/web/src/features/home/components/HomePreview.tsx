@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import type { LampState } from '@lamp/behavior-engine';
-import { SCENARIOS, type LampConfig } from '@lamp/schema';
+import { SCENARIOS, type ItemId, type LampConfig } from '@lamp/schema';
 import { useTimelinePlayer } from '@/features/simulate/hooks/useTimelinePlayer';
 import { STATE_LABELS } from '@/lib/labels';
 import { useHydrated } from '@/store/useHydrated';
@@ -42,6 +42,7 @@ function EmptyPreview() {
         remaining={[false, false, false]}
         doorOpen={false}
         itemLabels={['', '', '']}
+        itemIds={[null, null, null]}
         oledText={null}
         interactive={false}
         overlay={
@@ -64,6 +65,9 @@ function ConfiguredPreview({ config }: { config: LampConfig }) {
   const labels = [0, 1, 2].map(
     (i) => config.items.find((it) => it.switchIndex === i)?.label ?? '',
   ) as [string, string, string];
+  const itemIds = [0, 1, 2].map(
+    (i) => config.items.find((it) => it.switchIndex === i)?.id ?? null,
+  ) as [ItemId | null, ItemId | null, ItemId | null];
 
   return (
     <div className="flex flex-col gap-3">
@@ -75,6 +79,7 @@ function ConfiguredPreview({ config }: { config: LampConfig }) {
           remaining={player.remaining}
           doorOpen={player.doorOpen}
           itemLabels={labels}
+          itemIds={itemIds}
           oledText={player.frame.oledText}
           interactive={false}
           overlay={

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { LampConfig } from '@lamp/schema';
+import type { ItemId, LampConfig } from '@lamp/schema';
 import dynamic from 'next/dynamic';
 import { Button } from '@/components/ui/Button';
 import { GuardedLink } from '@/components/NavigationGuard';
@@ -60,6 +60,9 @@ function ConfiguredSimulate({ draft }: { draft: LampConfig }) {
   const labels = [0, 1, 2].map(
     (i) => draft.items.find((it) => it.switchIndex === i)?.label ?? '',
   ) as [string, string, string];
+  const itemIds = [0, 1, 2].map(
+    (i) => draft.items.find((it) => it.switchIndex === i)?.id ?? null,
+  ) as [ItemId | null, ItemId | null, ItemId | null];
 
   return (
     <div className="flex flex-col gap-6">
@@ -72,6 +75,7 @@ function ConfiguredSimulate({ draft }: { draft: LampConfig }) {
             remaining={player.remaining}
             doorOpen={player.doorOpen}
             itemLabels={labels}
+            itemIds={itemIds}
             oledText={player.frame.oledText}
             zoomed={zoomed}
             autoRotate={autoRotate}

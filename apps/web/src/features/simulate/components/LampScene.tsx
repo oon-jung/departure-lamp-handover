@@ -1,7 +1,7 @@
 'use client';
 
-import { useSyncExternalStore, type ReactNode } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { useLayoutEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { LampModel, type LampModelProps } from './LampModel';
 
@@ -23,9 +23,7 @@ export function isWebGLAvailable(): boolean {
   try {
     const canvas = document.createElement('canvas');
     const ctx = (canvas.getContext('webgl2') ?? canvas.getContext('webgl')) as
-      | WebGLRenderingContext
-      | WebGL2RenderingContext
-      | null;
+      WebGLRenderingContext | WebGL2RenderingContext | null;
     cached = Boolean(ctx);
     ctx?.getExtension?.('WEBGL_lose_context')?.loseContext();
   } catch {
@@ -39,6 +37,20 @@ export function __resetWebGLProbeForTests(): void {
 }
 
 const subscribeNever = () => () => {};
+
+/** lamp.blend의 Camera / CameraTarget 위치(three 좌표). */
+const CAMERA_FAR: [number, number, number] = [1.15, 0.85, 1.75];
+const CAMERA_NEAR: [number, number, number] = [0.55, 0.45, 0.85];
+const CAMERA_TARGET: [number, number, number] = [0.12, 0.18, -0.05];
+
+/** OrbitControls가 없을 때(홈 미리보기) 카메라를 램프 쪽으로 돌린다. */
+function LookAtTarget() {
+  const camera = useThree((s) => s.camera);
+  useLayoutEffect(() => {
+    camera.lookAt(...CAMERA_TARGET);
+  }, [camera]);
+  return null;
+}
 
 export function LampScene({
   oledText,
@@ -60,21 +72,24 @@ export function LampScene({
         <Canvas
           // R3F은 camera prop 변경을 다시 적용하지 않으므로 key로 재마운트해 확대를 반영한다.
           key={zoomed ? 'near' : 'far'}
-          camera={{ position: [0.6, 0.5, zoomed ? 0.7 : 1.1], fov: 40 }}
+          camera={{ position: zoomed ? CAMERA_NEAR : CAMERA_FAR, fov: 40 }}
           dpr={[1, 1.5]}
           frameloop="always"
         >
-          <ambientLight intensity={0.6} />
-          <directionalLight position={[1, 2, 1]} intensity={1} />
+          <ambientLight intensity={0.5} />
+          <directionalLight position={[1, 2.5, 1.5]} intensity={1.2} />
           <LampModel {...model} />
-          {interactive && (
+          {interactive ? (
             <OrbitControls
+              target={CAMERA_TARGET}
               enablePan={false}
-              minDistance={0.4}
-              maxDistance={2}
+              minDistance={0.5}
+              maxDistance={3}
               autoRotate={autoRotate}
               autoRotateSpeed={1.5}
             />
+          ) : (
+            <LookAtTarget />
           )}
         </Canvas>
       ) : (
