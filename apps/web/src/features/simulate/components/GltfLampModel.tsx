@@ -1,9 +1,11 @@
-import { useLayoutEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
-import { SpotLight, type SkinnedMesh } from 'three';
+import { SpotLight, type Material, type Mesh, type SkinnedMesh } from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {
+  GLOW_NAMES,
   LAMP_SPOT_NAME,
+  PAD_LED_NAMES,
   PAD_X,
   applyLampPose,
   cloneLampMaterials,
@@ -43,10 +45,29 @@ export function GltfLampModel({
     return copy;
   }, [gltf.scene]);
 
+  // 복제본 전용 재질과 스켈레톤(뼈 텍스처)은 R3F가 해제하지 않으므로 언마운트 때 직접 해제한다.
+  // 확대/축소가 Canvas를 다시 마운트하므로 빠뜨리면 전환마다 GPU 자원이 샌다. 지오메트리는 캐시와 공유라 건드리지 않는다.
+  useEffect(
+    () => () => {
+      for (const name of [...GLOW_NAMES, ...PAD_LED_NAMES]) {
+        const mesh = scene.getObjectByName(name) as Mesh | undefined;
+        if (!mesh?.isMesh) continue;
+        const mats: Material[] = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        mats.forEach((m) => m.dispose());
+      }
+      scene.traverse((o) => {
+        if ((o as SkinnedMesh).isSkinnedMesh) (o as SkinnedMesh).skeleton.dispose();
+      });
+    },
+    [scene],
+  );
+
   // 스포트라이트와 타깃은 Tilt 뼈의 자식이어야 머리를 따라간다. 뼈 로컬 +Y가 갓 방향.
   const light = useMemo(() => {
     const l = new SpotLight('#FFDDB0', 0, 3, 0.55, 0.4);
     l.name = LAMP_SPOT_NAME;
+    // SpotLight 기본 위치는 (0, 1, 0)이라 그대로 두면 빛이 1 m 앞에서 머리 쪽으로 거꾸로 비춘다. 전구 자리에 둔다.
+    l.position.set(0, 0.05, 0);
     l.target.position.set(0, 0.6, 0);
     return l;
   }, []);

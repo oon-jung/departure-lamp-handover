@@ -35,9 +35,13 @@ function draw(text: string): Drawn | null {
   if (!ctx) return null;
   ctx.scale(DPR, DPR);
   ctx.fillStyle = COLOR_CHIP;
-  ctx.beginPath();
-  ctx.roundRect(0, 0, w, CHIP_H, RADIUS);
-  ctx.fill();
+  if (typeof ctx.roundRect === 'function') {
+    ctx.beginPath();
+    ctx.roundRect(0, 0, w, CHIP_H, RADIUS);
+    ctx.fill();
+  } else {
+    ctx.fillRect(0, 0, w, CHIP_H);
+  }
   ctx.font = FONT;
   ctx.fillStyle = COLOR_TEXT;
   ctx.textAlign = 'center';
