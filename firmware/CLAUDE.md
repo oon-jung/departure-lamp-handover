@@ -11,6 +11,8 @@
 - `src/config/LampConfig.h`는 `@lamp/schema`와 맞춘다. 스키마가 바뀌면 같은 PR에서 갱신.
 - 확인: `cd firmware/lamp-esp32 && pio test -e native`, ESP32 컴파일은 `pio run -e esp32dev`.
 
+> **2026-12-12: 실제 보드는 아두이노 우노 R3다.** 수령 부품과 우노 핀맵은 `hardware/wiring.md` 첫 절. Plan 4 착수 시 `env:uno`를 추가하고 NVS·RX 버퍼 등 ESP32 전용 코드를 추상화한다. 우노는 SRAM 2 KB라 설정은 분할 수신 + 이진 구조체 EEPROM 저장, OLED는 U8x8을 쓴다. 아래 표는 ESP32 참고용.
+
 ## 핀맵 (설계서 §6.1, `hardware/wiring.md`와 동일)
 
 | 기능 | GPIO | 비고 |

@@ -110,13 +110,15 @@ cd apps/web && cp .env.example .env.local && pnpm dev   # http://localhost:3000
 
 ## 6. 실물이 있어야 하는 것 (현장 30분 체크리스트)
 
-**먼저 확인할 불일치**: 팀에서 받은 3D 모델(`apps/web/public/models/lamp-arm.glb`)에는 **아두이노 보드 + 조이스틱 실드, 서보 4개**가 들어 있다. 문서와 펌웨어는 **ESP32 DevKit, 서보 2개(pan/tilt)** 기준이다. 또 실물 머리 쪽 서보는 좌우 1축이고 끄덕임은 팔 양쪽 서보로 높이를 바꿔 만든다는 설명이 있었다. 하드웨어 담당에게 아래를 받아 문서(`hardware/wiring.md`, 설계서 §6.1)를 먼저 맞춘다.
+**확정된 부품(2026-12-12, 기준은 `hardware/wiring.md` 첫 절)**: 아두이노 우노 R3, 마이크로 서보 4개(머리 좌우 1, 팔 높이 2, 1개 역할 미확인), 레버 마이크로 스위치 3, PIR, A 접점 자석 도어 센서, 0.96" I²C OLED, 꼬마전구 + PWM MOSFET 모듈, USB-A → DC 배럴 5 V 전원. **문서·펌웨어의 ESP32 전제는 폐기**됐고 우노 핀맵 제안이 wiring.md에 있다.
 
-1. 보드 종류와 모델명(ESP32인지 아두이노인지). 아두이노면 PlatformIO 환경·핀·저장 방식(EEPROM)·Web Serial 보레이트가 모두 바뀐다.
-2. 서보 개수와 역할(어느 것이 좌우, 어느 두 개가 높이), 각 핀. 서보가 3~4개면 `calibration`에 축을 추가해야 하므로 `@lamp/schema` 변경(§2 절차)이 필요하다.
-3. 마이크로 스위치 3개, PIR, 리드 스위치의 핀과 극성.
-4. OLED(I2C SSD1306 128×64, 주소 0x3C인지), LED(WS2812 몇 구인지).
-5. 배선 사진 한 장.
+우노라서 바뀌는 설계(설계서 §6.1 개정 참고):
+- 우노 SRAM 2 KB → `setConfig` 한 줄(≈1.5 KB)을 통째로 못 받는다. 프로토콜에 **분할 전송**을 추가하고 웹 `WebSerialTransport`와 펌웨어를 함께 바꾼다. 저장은 NVS 대신 EEPROM(1 KB) 이진 구조체. §5의 작업 순서 1~3(상태 머신·모션·골든 벡터 테스트)은 보드와 무관하니 그대로 먼저 한다.
+- 서보 4개 → `calibration` 축 확장(스키마 변경 절차 §2). 끄덕임은 높이 서보 2개 동시 상하.
+- 조명은 MOSFET PWM 밝기만(`led.brightness`/`pattern` 그대로, 색 없음). OLED는 U8x8(글자 전용).
+- `platformio.ini`에 `env:uno` 추가, `Preferences`(NVS)·`Serial.setRxBufferSize` 같은 ESP32 전용 코드는 추상화.
+
+**아직 못 받은 것 두 가지**: 서보 4번의 역할, 배선 사진. 서보 역할이 나와야 스키마의 축 구성을 정할 수 있다.
 
 현장 보정(코드 수정 없이 `/customize`의 보정 항목과 `setServo`로 한다):
 - pan: 받침판 0/1/2를 정면으로 보는 각도 → `calibration.pan.perSwitch`, 쉬는 각도 → `pan.rest`

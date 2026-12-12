@@ -500,6 +500,12 @@ Unity·Unreal은 쓰지 않는다. Unity WebGL은 빌드가 수십 MB라 QR로 �
 
 ### 6.1 핀맵 (ESP32 DevKit 30핀 🟦)
 
+> **2026-12-12 개정: 보드가 아두이노 우노 R3로 바뀌었다.** 실제 수령 부품과 우노 핀맵은 [`hardware/wiring.md`](../../../hardware/wiring.md) 첫 절이 기준이고, 아래 ESP32 표는 참고용이다. 설계 결과:
+> - 설정 전송: 우노 SRAM 2 KB라 `setConfig` 한 줄(≈1.5 KB)을 통째로 받을 수 없다. §4.2 프로토콜에 **분할 전송**(예: `setConfig`를 섹션별 여러 줄로 나누고 마지막에 `commit`)을 추가하고 웹 `WebSerialTransport`와 펌웨어를 함께 바꾼다. 저장은 NVS 대신 EEPROM(1 KB)에 이진 구조체.
+> - 서보 4개(머리 좌우 1, 팔 높이 2, 1개 역할 미확인): `calibration`을 pan/tilt 2축에서 실제 축 구성으로 확장한다(스키마 변경 절차 §3). 끄덕임은 높이 서보 2개를 동시에 올렸다 내린다.
+> - 조명은 꼬마전구 + MOSFET PWM. `led.brightness`/`pattern`은 그대로, 색은 없다. OLED는 U8x8(글자 전용) 라이브러리.
+> - 자석 도어 센서(A 접점)와 레버 스위치 3개, PIR은 변경 없음.
+
 | 기능 | GPIO | 비고 |
 |------|:----:|------|
 | Servo PAN (MG996R) | 18 | LEDC PWM 50 Hz, 외부 5V |

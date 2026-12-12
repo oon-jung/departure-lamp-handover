@@ -6,6 +6,7 @@
 - 설계서: `docs/02-design/features/departure-assistant-lamp.design.md`
 - 기반 구현 계획: `docs/superpowers/plans/2026-11-09-lamp-foundation.md` (목록: `docs/superpowers/plans/README.md`)
 - 문서 지도: `docs/README.md`
+- 실제 하드웨어(2026-12-12 확정): 아두이노 우노 R3, 서보 4개, 꼬마전구 + MOSFET, U8x8 OLED. 기준은 `hardware/wiring.md` 첫 절. 문서의 ESP32 표기는 이전 설계다.
 
 ## 물리 의미 (설계서 §3.0, 모든 규칙의 전제)
 
