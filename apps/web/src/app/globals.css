@@ -1,19 +1,207 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #F7F6F2;
+  --color-bg: #F7F7F2;
   --color-surface: #FFFFFF;
-  --color-ink: #252D2A;
-  --color-muted: #68726C;
-  --color-line: #DEE2DB;
-  --color-accent: #3E6455;
-  --color-soft: #E9EFE9;
+  --color-ink: #202722;
+  --color-muted: #5E6A62;
+  --color-line: #E4E7E0;
+  --color-accent: #244B38;
+  --color-soft: #DCE6D9;
   --color-warn: #8C5E24;
   --color-error: #A34439;
   --font-sans: var(--font-pretendard), 'Apple SD Gothic Neo', sans-serif;
-  --radius-card: 12px;
+  --radius-card: 10px;
+  --color-forest: #142D23;
+  --color-sage: #91AB95;
+  --color-faint: #8C978F;
+  --color-on-dark: #EEF2EC;
+  --color-on-dark-muted: #9DB3A3;
+  --color-gold: #EACD79;
 }
 
 body {
-  @apply bg-bg text-ink font-sans;
+  line-height: 1.6;
+  @apply bg-bg text-ink font-sans selection:bg-accent/15 selection:text-ink;
 }
+
+/* Custom range slider for calm, tactile control */
+input[type="range"].lamp-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].lamp-slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--color-line);
+}
+
+input[type="range"].lamp-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border-radius: 9999px;
+  background: var(--color-accent);
+  border: 2px solid var(--color-surface);
+  box-shadow: 0 1px 4px rgba(37, 45, 42, 0.25);
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+input[type="range"].lamp-slider:hover::-webkit-slider-thumb,
+input[type="range"].lamp-slider:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.1);
+  box-shadow: 0 0 0 4px rgba(62, 100, 85, 0.16), 0 1px 4px rgba(37, 45, 42, 0.25);
+}
+
+input[type="range"].lamp-slider::-moz-range-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--color-line);
+}
+
+input[type="range"].lamp-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: var(--color-accent);
+  border: 2px solid var(--color-surface);
+  box-shadow: 0 1px 4px rgba(37, 45, 42, 0.25);
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+@keyframes lamp-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes lamp-ring-glow {
+  0%, 100% {
+    box-shadow: 0 0 0 3px var(--color-accent), 0 0 0 6px rgba(62, 100, 85, 0.22);
+  }
+  50% {
+    box-shadow: 0 0 0 3px var(--color-accent), 0 0 0 10px rgba(62, 100, 85, 0.1);
+  }
+}
+
+.animate-fade-up {
+  animation: lamp-fade-up 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-tutorial-ring {
+  animation: lamp-ring-glow 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-tutorial-ring {
+    animation: none;
+  }
+}
+
+.sim-expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  grid-template-columns: minmax(0, 1fr) clamp(17rem, 26vw, 24rem);
+  gap: 1rem;
+  padding: 1rem;
+  overflow: hidden;
+  background: var(--color-bg);
+  color: var(--color-ink);
+}
+.sim-expanded .sim-view > :first-child { flex: 1; min-height: 0; height: auto; }
+.sim-expanded .sim-view, .sim-expanded .sim-side { min-height: 0; }
+.sim-expanded .sim-side { overflow-y: auto; overscroll-behavior: contain; }
+@media (max-width: 640px) {
+  .sim-expanded { grid-template-columns: minmax(0, 1fr) 9.5rem; padding: .4rem; gap: .4rem; }
+  .sim-expanded .sim-side > * { padding: .6rem; }
+  .sim-expanded .sim-side .grid-cols-2 { grid-template-columns: 1fr; }
+  .sim-expanded .sim-side div:has(> select) { flex-direction: column; }
+  .sim-expanded .sim-view input[type='range'] { min-width: 0; }
+}
+
+/* Quiet Intelligence — Figma Green, page 220:232. */
+.lamp-stage {
+  background: radial-gradient(ellipse at 48% 35%, rgb(234 205 121 / 15%), transparent 48%), var(--color-forest);
+}
+.home-lamp-scene { height: 468px; border-radius: 0; }
+.home-stage-caption { position: absolute; bottom: 28px; left: 32px; z-index: 2; color: var(--color-on-dark); pointer-events: none; }
+.home-stage-items { position: absolute; right: 24px; top: 24px; width: 264px; z-index: 2; }
+.home-stage-expand { right: 304px; }
+.home-stage .lamp-stage canvas { width: calc(100% - 220px) !important; }
+.home-stage .lamp-stage > div:has(> p) { padding-right: 324px; }
+.config-preview-scene { height: 280px; }
+.page-title { font-size: 32px; font-weight: 700; letter-spacing: -1.5px; line-height: 1.25; color: var(--color-forest); }
+.detail-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; }
+.detail-layout > [role='tabpanel'] { min-width: 0; min-height: 560px; }
+.detail-layout > [role='tabpanel'] > div { min-height: 100%; }
+.detail-layout > aside { position: sticky; top: 24px; align-self: start; }
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .detail-layout { grid-template-columns: minmax(0, 1fr) 260px; }
+  .home-stage-items { width: 250px; right: 20px; }
+  .home-stage-expand { right: 286px; }
+}
+@media (max-width: 1023px) {
+  .detail-layout { grid-template-columns: minmax(0, 1fr); }
+  .detail-layout > aside { position: static; }
+}
+@media (max-width: 767px) {
+  .home-lamp-scene { height: 360px; }
+  /* 캡션은 무대 아래 20% 띠(::before, 360px의 72px) 안에 세로 가운데로 맞춘다. 띠 위로 글자가 걸치지 않게. */
+  .home-stage-caption { top: 288px; bottom: auto; left: 20px; right: 20px; height: 72px; display: flex; flex-direction: column; justify-content: center; }
+  .home-stage-caption > p + p { margin-top: 2px; }
+  .home-stage-caption > p:first-child { font-size: 17px; }
+  .home-stage-expand { right: 16px; }
+  .home-stage-items { position: relative; top: auto; right: auto; width: auto; margin: 0 12px 12px; }
+  .home-stage .lamp-stage canvas { width: 100% !important; }
+  .home-stage .lamp-stage > div:has(> p) { padding-right: 24px; }
+  .page-title { font-size: 28px; }
+}
+.lamp-stage::before { content: ''; position: absolute; inset: auto 0 0; height: 20%; background: var(--color-accent); opacity: .7; }
+.home-stage .lamp-stage > div:has(> canvas) { width: calc(100% - 220px) !important; }
+.home-stage .lamp-stage canvas { width: 100% !important; }
+.items-table .item-row > td { border-block: 1px solid var(--color-line); }
+.items-table .item-row > td:first-child { border-left: 1px solid var(--color-line); border-radius: 10px 0 0 10px; }
+.items-table .item-row > td:last-child { border-right: 1px solid var(--color-line); border-radius: 0 10px 10px 0; }
+@media (max-width: 767px) {
+  .home-stage .lamp-stage > div:has(> canvas) { width: 100% !important; }
+  .items-table, .items-table tbody { display: block; }
+  .items-table thead { display: none; }
+  .items-table .item-row { display: grid; grid-template-columns: auto 1fr; margin-bottom: 12px; padding: 12px; border: 1px solid var(--color-line); border-radius: 10px; }
+  .items-table .item-row > td { border: 0; padding: 4px; }
+  .items-table .item-row > td:first-child { grid-column: 1 / -1; border: 0; }
+  .items-table .item-row > td:last-child { border: 0; }
+  .items-table .item-row > td:nth-child(2) { grid-row: 3; }
+  .items-table tbody > tr:not(.item-row) { display: block; }
+  .items-table tbody > tr:not(.item-row) > td { display: block; }
+}
+.simulation-scene { height: 600px; min-height: 420px; }
+@media (max-width: 767px) {
+  /* 폰에서는 무대가 화면을 다 차지하지 않게 낮추고(아래 조작 버튼이 보이게), 세로 스와이프는 페이지 스크롤로 남긴다. 가로 드래그만 회전. */
+  .simulation-scene { height: 340px; min-height: 300px; }
+  .lamp-stage canvas { touch-action: pan-y !important; }
+}
+.sim-view [data-tutorial='sim-controls'] { border: 0; background: var(--color-forest); color: var(--color-on-dark); }
+.sim-view [data-tutorial='sim-controls'] button { border-color: rgb(238 242 236 / 20%); background: transparent; color: var(--color-on-dark); }
+.sim-view [data-tutorial='sim-controls'] button:hover { background: var(--color-accent); }
+@media (min-width: 1024px) { .simulation-layout .sim-view .lamp-stage { flex: 1; } }
+.angle-dial { position: relative; height: 130px; margin-top: 24px; background: url('/design/angle-dial.svg') center / contain no-repeat; }
+.angle-dial > span { position: absolute; left: calc(50% - 1px); bottom: 12%; width: 2px; height: 65%; background: var(--color-accent); transform-origin: bottom; }
+.angle-dial > span::after { content: ''; position: absolute; left: -3px; bottom: -3px; width: 8px; height: 8px; border: 2px solid var(--color-accent); border-radius: 50%; background: var(--color-bg); }

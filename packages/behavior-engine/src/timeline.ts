@@ -2,7 +2,7 @@ import type { ItemId, LampConfig, Scenario, ScenarioEvent } from '@lamp/schema';
 import { MOTION_CONSTANTS } from '@lamp/schema';
 import { oledTextFor, restPose } from './gaze.js';
 import { buildMotion, buildReturnToRest } from './motion.js';
-import { LampStateMachine, remainingItems } from './stateMachine.js';
+import { LampStateMachine, remainingSlots } from './stateMachine.js';
 import type { Keyframe, LampState, SensorSnapshot } from './types.js';
 
 export interface Timeline {
@@ -54,6 +54,7 @@ export function buildTimeline(config: LampConfig, scenario: Scenario): Timeline 
       applyEvent(snap, events[next] as ScenarioEvent);
       next++;
     }
+    const remaining = remainingSlots(config, snap.remaining);
     for (const ev of machine.tick(t, snap)) {
       if (ev.type === 'state') {
         stateTransitions.push({ tMs: ev.tMs, state: ev.state, remaining: ev.remaining });
@@ -76,16 +77,16 @@ export function buildTimeline(config: LampConfig, scenario: Scenario): Timeline 
         const kfs = buildMotion(
           config,
           ev.situation,
-          ev.gazeItem,
+          remaining.find(item => item.switchIndex === ev.gazeSlot) ?? null,
           t,
-          oledTextFor(config, ev.situation, ev.remaining),
+          oledTextFor(config, ev.situation, remaining),
           from,
         );
         for (let j = i; j < count; j++) motion[j] = kfs[j - i] ?? null;
       }
     }
     stateAt.push(machine.state);
-    missingTextAt.push(oledTextFor(config, 'missingItem', remainingItems(config, snap.remaining)));
+    missingTextAt.push(oledTextFor(config, 'missingItem', remaining));
   }
 
   const keyframes: Keyframe[] = [];

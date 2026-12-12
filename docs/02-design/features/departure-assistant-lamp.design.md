@@ -37,7 +37,7 @@
 
 | 모드 | 진입 | 할 수 있는 것 | 할 수 없는 것 | 상태 저장 |
 |------|------|---------------|---------------|-----------|
-| **공개 체험** (visitor) | QR 코드 또는 배포 주소. 로그인 없음 | `/chat`에서 AI 제안 받기, `/customize` 조절, `/simulate`에서 가상 램프 재생 | `/apply` 진입, 실물 전송 | 브라우저 `localStorage`만 (서버에 남기지 않음) |
+| **공개 체험** (visitor) | QR 코드 또는 배포 주소. 로그인 없음 | `/chat`에서 AI 제안 받기, `/customize` 조절, `/simulate`에서 가상 램프 재생 | `/apply` 진입, 실물 전송 | 페이지 메모리만 (서버·`localStorage`에 남기지 않음, 새로고침하면 초기화. 2026-12-12) |
 | **소유자** (owner) | 소유자 로그인(§4.4) | 위 전부 + `/apply`에서 USB로 연결된 실물 램프에 설정 전송·arm·캘리브레이션 | — | 위와 동일 + 실물 램프 NVS |
 
 - 실물 램프는 **USB Web Serial**로만 제어하므로, 로그인과 무관하게 램프가 꽂힌 컴퓨터에서만 전송이 된다. 로그인은 "그 컴퓨터를 공개 자리에 두어도 아무나 Apply를 못 누르게" 하는 두 번째 자물쇠다.
@@ -392,7 +392,7 @@ interface DeviceTransport {
 
 모든 라우트가 같은 Zustand store를 읽는다.
 
-**저장 모델 (0.4, Figma IA "draft → savedLocal → appliedDevice")**: store는 `draft`(편집 중)와 `config`(저장본)를 나눠 둘 다 `localStorage`에 둔다(FR-12). 설정 화면은 `draft`를 편집하고 "저장"이 `draft → config`, "취소"가 `config → draft`다. 저장하지 않고 다른 화면으로 가려 하면 "계속 수정 / 변경 버리기" 확인창을 띄운다. 채팅의 "이 설정 적용"은 바로 저장이다. `/apply` 전송 성공 시 디바이스 store에 `appliedConfig`를 기록해, 저장본과 다르면 상단 배지에 "기기와 다름"을 표시한다. 연결 전에는 센서 실측 자리에 "연결 후 확인"을 쓴다.
+**저장 모델 (0.4, Figma IA "draft → savedLocal → appliedDevice")**: store는 `draft`(편집 중)와 `config`(저장본)를 나눠 둔다. 보관소는 페이지 수명 메모리(`lampStorage`)다: 화면 이동 중에는 유지되고 **새로고침·탭 닫기면 설정·대화·튜토리얼이 모두 초기화**된다(2026-12-12 결정, 공개 데모에서 이전 방문자 설정이 남지 않게. FR-12의 `localStorage` 보관은 폐기). 설정 화면은 `draft`를 편집하고 "저장"이 `draft → config`, "취소"가 `config → draft`다. 저장하지 않고 다른 화면으로 가려 하면 "계속 수정 / 변경 버리기" 확인창을 띄운다. 채팅의 "이 설정 적용"은 바로 저장이다. `/apply` 전송 성공 시 디바이스 store에 `appliedConfig`를 기록해, 저장본과 다르면 상단 배지에 "기기와 다름"을 표시한다. 연결 전에는 센서 실측 자리에 "연결 후 확인"을 쓴다.
 
 접근 모드(§1.3)에 따른 차이:
 - 방문자: 홈 · 대화창 · 설정 · 미리보기 전부. 설정 허브의 "램프 연결"과 `/apply`는 안내 + 로그인.
@@ -423,23 +423,31 @@ Figma 04 Design System의 컴포넌트 15종(Button, Text Field, Dropdown, Slide
 
 ### 5.3 비주얼
 
-0.4부터 팀 Figma 디자인 시스템("Calm Technology / Warm Utility")을 따른다. 0.3의 라벤더 포인트는 폐기.
+2026-12-07부터 팀 Figma의 **03-G Green / Quiet Intelligence** 리디자인(페이지 `220:232`)을 따른다. 아래 토큰이 이전 Calm Technology 값을 대체한다.
 
 | 토큰 | 값 | 용도 |
 |------|----|------|
-| `bg` | `#F7F6F2` | 페이지 배경 |
+| `bg` | `#F7F7F2` | 페이지 배경 |
 | `surface` | `#FFFFFF` | 카드 · 패널 |
-| `ink` | `#252D2A` | 본문 글자 |
-| `muted` | `#68726C` | 보조 글자 |
-| `line` | `#DEE2DB` | 구분선 · 테두리 |
-| `accent` | `#3E6455` | 주 버튼 · 선택 상태 · 토글 ON |
-| `soft` | `#E9EFE9` | 보조 버튼 · 선택 배경 |
+| `ink` | `#202722` | 본문 글자 |
+| `muted` | `#5E6A62` | 보조 글자 |
+| `line` | `#E4E7E0` | 구분선 · 테두리 |
+| `accent` | `#244B38` | 주 버튼 · 선택 상태 · 토글 ON |
+| `soft` | `#DCE6D9` | 보조 버튼 · 선택 배경 |
+| `forest` | `#142D23` | 램프 무대 · 강조 제목 |
+| `sage` | `#91AB95` | 상태 점 · 숫자 보조색 |
+| `faint` | `#8C978F` | 영문 라벨 |
+| `on-dark` | `#EEF2EC` | 무대 위 본문 |
+| `on-dark-muted` | `#9DB3A3` | 무대 위 보조 글자 |
+| `gold` | `#EACD79` | 물건 순위 · 무대 상태 |
 | `warn` | `#8C5E24` | 경고 상태 |
 | `error` | `#A34439` | 오류 상태 |
 
-Tailwind 4 `@theme`에 `--color-<토큰>`으로 정의하고 클래스로만 쓴다. 글꼴은 Pretendard(`next/font`로 번들, CDN 금지), 크기 36 / 27 / 20 / 16 / 14 / 13, 간격 4 / 8 / 12 / 16 / 24 / 32 / 40 / 48, 둥근 모서리 12 px, 터치 목표 44 px 이상, 색만으로 상태를 구분하지 않는다(텍스트 · 아이콘 병행, `aria-live`). 시뮬레이션 조명은 실제 LED 밝기에 연동(spotlight intensity). 시뮬레이션 장면은 받침판 3칸을 그리고 **remaining인 물건만 받침판 위에 렌더링**한다(§3.0).
+Tailwind 4 `@theme`에 `--color-<토큰>`으로 정의하고 클래스로만 쓴다. 글꼴은 Pretendard(`next/font`로 번들, CDN 금지), 크기 44 / 32 / 22 / 17 / 15 / 13 / 12, 간격 4 / 8 / 12 / 16 / 24 / 32 / 40 / 48, 둥근 모서리 카드 10 px · 버튼 8 px · 무대 12 px, 터치 목표 44 px 이상, 색만으로 상태를 구분하지 않는다(텍스트 · 아이콘 병행, `aria-live`). 시뮬레이션 조명은 실제 LED 밝기에 연동(spotlight intensity). 시뮬레이션 장면은 받침판 3칸을 그리고 **remaining인 물건만 받침판 위에 렌더링**한다(§3.0).
 
 UX/UI 제작 분담 (0.4): 와이어프레임 · 하이파이 · 디자인 시스템은 **D 트랙이 Figma에서** 만들었고(파일 `xD3gnmdNWgzqWr7h8m2HmC`), 구현은 Figma MCP `get_design_context`로 화면별 참고값을 읽어 이 절의 토큰과 §5.2 컴포넌트로 옮긴다. 비주얼 마감은 **Codex(GPT-6.1) Orca 워커**가 별도 워크트리(`feat/web-ui`)에서 Figma 하이파이와 대조해 다듬는다. 동작 로직(store, 엔진 연결, 전송)은 Claude 쪽 구현 브랜치에서 하고, 한 워크트리에 구현자는 한 명만 둔다. 리뷰는 서로 교차한다.
+
+리디자인 적용: 사이드바 248 px, 홈의 램프 무대 안 물건 목록, 하단 채팅/빠른 설정, 채팅 팝업, 설정의 우측 램프 미리보기, 추천 설정의 현재/제안 비교. 3D 원본은 유지하며 홈과 설정에서는 현관 배경을 숨긴 studio 표시를 사용한다. 조명 색상·명시적 회전 속도·단계 상승 타임라인은 현 스키마에서 지원하지 않아 기존 밝기/패턴/intensity/반복 설정으로 표현한다. 물건 방향은 기존 서보 절대각 0–180°를 사용한다.
 
 ### 5.4 언어 (✅ 2026-11-09 팀 결정: 옵션 A + 영문 OLED)
 
@@ -463,23 +471,28 @@ UX/UI 제작 분담 (0.4): 와이어프레임 · 하이파이 · 디자인 시�
 
 Unity·Unreal은 쓰지 않는다. Unity WebGL은 빌드가 수십 MB라 QR로 들어온 방문자에게 느리고 React 상태·Web Serial과 잇기 어렵다. Unreal은 웹 배포가 사실상 안 된다. three.js(R3F)로도 Blender 모델을 그대로 쓸 수 있다.
 
-**Blender 작업 규칙** (원본 `hardware/lamp.blend`, Blender 5.3, 2026-11-25 실제 모델 이름)
-- 램프는 아마추어 `LampRig` 하나에 뼈 `Root` → `Pan` → `Tilt`. 램프 메시 16개가 `Pan`/`Tilt` 버텍스 그룹으로 스킨된다. `Pan` 뼈 로컬 Y = 수직(요), `Tilt` 뼈 로컬 X = 피치(glb에서 `Tilt` rest 회전은 X 90°이고 그 위에 더한다).
+**파일 두 개** (2026-12-12부터)
+- `apps/web/public/models/lamp.glb`(원본 `hardware/lamp.blend`, 약 1.2 MB): 방·책상·받침판·물건·문·사람과 입장 애니메이션(`lampTimeline`). 안에 든 옛 램프(`LampRig`, `OledScreen`, `OledStand`, `OLED_*`)는 코드가 떼어낸다(`LEGACY_LAMP_NODES`).
+- `apps/web/public/models/lamp-arm.glb`(팀 Blender 파일 `departure_lamp_arm` v6-2, 0.33 MB): 실제 기구와 같은 관절 팔 램프 본체. 아크릴 팔 2단, 서보 4개(`ServoBase/Shoulder/Elbow/Wrist`), 헤드 `ArmHeadShell`·`ArmLens`·`Bulb`·LED 비드 `LedBead0..11`, 아두이노+조이스틱 실드, OLED(`OledScreen`, x −0.135), 바닥까지 가는 전원선 `WallCable`. 애니메이션 없음. 원점이 `lamp.blend`와 같아(램프 `Root` z = −0.25, 받침판 z ≈ 0) 그대로 겹친다.
+- `composeLampScene(lamp.glb, lamp-arm.glb)`이 둘을 한 장면으로 합친다. 램프 본체를 바꿀 때는 `lamp-arm.glb`만 교체하면 되고, 아래 뼈 이름과 발광 재질 이름만 지키면 된다.
+
+**Blender 작업 규칙** (실제 모델 이름)
+- 램프는 아마추어 `LampRig` 하나에 뼈 `Root` → `Pan` → `Tilt`. 램프 메시가 `Root`(받침·보드)/`Pan`(팔·서보)/`Tilt`(헤드·LED) 버텍스 그룹으로 스킨된다. `Pan` 뼈 로컬 Y = 수직(요), `Tilt` 뼈 로컬 X = 피치(glb에서 `Tilt` rest 회전은 X 90°이고 그 위에 더한다). 헤드 높이 0.17 m라 틸트 rest 보정은 0.2 rad(`TILT_REST_RAD`), 서보 110°에서 빛이 받침판에 닿는다.
 - 받침판 `Pad0..2`(= switchIndex)와 표시 LED `PadLed0..2`(재질 이름 같음), 물건 `Item_wallet`, `Item_keys`, `Item_umbrella`(Empty + 자식 메시, three x = −0.38 / 0 / +0.38).
-- 램프 빛 `Bulb`, `LedRing`, `ShadeInner`, `LightBeam`(재질 이름 = 메시 이름, `LightBeam`은 반투명 원뿔). OLED 화면 자리 `OledScreen`(글자는 웹 오버레이가 그린다).
+- 램프 빛은 **재질 이름** `Bulb`, `LedRing`, `ShadeInner`, `LightBeam`으로 찾는다(노드 이름이 같아도 된다). lamp-arm.glb에서는 `Bulb`, 렌즈 `ArmLens`(ShadeInner), LED 비드 12개(LedRing)가 해당. OLED 화면 자리 `OledScreen`(글자는 웹 오버레이가 그린다).
 - 문 경첩 `DoorPivot`(자식 `DoorPanel`, `DoorHandle`), 사람 `Person`(문 열림일 때만 보임). 방(`Floor`, `WallBack`, `WallLeft`, `Console*`, `Frame*` 등)은 그대로 둔다.
-- 이름은 코드(`features/simulate/lib/gltfPose.ts` 상수)에서 그대로 찾으므로 바꾸지 않는다. 단위 미터, 램프 높이 0.445 m.
-- 내보내기: `tools/export-lamp-glb.sh`(Blender 헤드리스, `tools/export_lamp_glb.py`). glTF Binary, +Y Up, Draco 없음, 애니메이션 없음(동작은 엔진 키프레임이 만든다), 카메라·조명·`OLED_*`·`Label_*` 제외. 파일은 `apps/web/public/models/lamp.glb`(약 0.57 MB, 목표 2 MB 이하).
+- 이름은 코드(`features/simulate/lib/gltfPose.ts` 상수)에서 그대로 찾으므로 바꾸지 않는다. 단위 미터. 홈 무대(studio)는 `STUDIO_HIDDEN_NODES`(방·문·사람·`WallCable`)를 숨긴다.
+- 내보내기(환경 `lamp.glb`): `tools/export-lamp-glb.sh`(Blender 헤드리스, `tools/export_lamp_glb.py`). glTF Binary, +Y Up, Draco 없음, 카메라·조명·`Label_*` 제외. 램프 `lamp-arm.glb`는 팀 Blender 파일에서 같은 설정(glb, +Y Up, 애니메이션 없음)으로 내보내 파일만 바꾼다. 각 파일 2 MB 이하.
 
 **R3F 연결**
-- `GltfLampModel`이 `useGLTF('/models/lamp.glb')`로 읽고 `SkeletonUtils.clone`으로 복제한 뒤(발광 재질도 복제), 순수 함수 `applyLampPose(scene, pose)`가 이름으로 노드를 찾아 쓴다. 캐시 원본은 바꾸지 않는다.
+- `GltfLampModel`이 `useGLTF([lamp.glb, lamp-arm.glb])`로 읽고 `composeLampScene`이 `SkeletonUtils.clone`으로 복제해 합친 뒤(발광 재질도 복제, 같은 재질은 복제본 하나 공유), 순수 함수 `applyLampPose(scene, pose)`가 이름으로 노드를 찾아 쓴다. 캐시 원본은 바꾸지 않는다.
 - `Pan.rotation.y = −panToRad(pan)`(받침판 0이 −x에 있어 부호 반전), `Tilt.rotation.x = rest + tiltToRad(tilt)`. `DoorPivot.rotation.y = −doorToRad(open)`(블렌더 애니메이션 방향).
 - `resolveItemModels(itemIds)`가 받침판마다 물건 모델을 고른다(같은 모델은 한 번만, 이어폰·직접 입력은 기본 상자). remaining인 물건만 보인다. 라벨은 drei `Html`로 받침판 앞에 한국어로 그린다.
 - 조명: 발광 재질 `emissiveIntensity = 처음 값 × led/100`(0이면 `LightBeam` 숨김), `Tilt` 뼈 아래 `SpotLight`(`LampSpot`) intensity = led/100 × 4. `PadLed*`는 remaining이면 켜진다.
 - `LampModel`은 ErrorBoundary + Suspense로 감싸 glb가 없거나 로딩에 실패하면 1차 프리미티브 모델(`PrimitiveLampModel`)로 폴백한다(같은 props).
 - 카메라·OrbitControls target은 블렌더 `Camera`/`CameraTarget` 위치를 상수로 쓴다.
 
-담당: 모델링은 트랙 D, 연결은 트랙 B. 모델 교체는 코드 변경 없이 `lamp.glb`만 바꾸면 되도록 한다.
+담당: 모델링은 트랙 D, 연결은 트랙 B. 램프 교체는 코드 변경 없이 `lamp-arm.glb`만, 방·물건 교체는 `lamp.glb`만 바꾸면 되도록 한다. 실제 glb를 읽는 테스트 `apps/web/test/lampGlb.test.ts`가 이름 변경을 잡는다.
 
 ---
 
@@ -547,7 +560,7 @@ firmware/lamp-esp32/
 |------|------|
 | AI 출력 스키마 위반 | 1회 재시도 → 폴백 DEFAULT_CONFIG(설정이 있을 때만) · 설정 없으면 config null + 재요청 안내 |
 | `/api/plan` rate limit 초과 (공개 모드) | `429` + "잠시 후 다시 시도해 주세요". 방문자는 `/customize`로 직접 조절 가능하다고 안내 |
-| 방문자가 `/apply` 진입 | 안내 + 소유자 로그인 버튼 (§4.4). 설정은 `localStorage`에 남아 있음 |
+| 방문자가 `/apply` 진입 | 안내 + 소유자 로그인 버튼 (§4.4). 설정은 같은 페이지 세션 안에서만 유지(새로고침하면 초기화) |
 | Web Serial 미지원/권한 거부 | Apply 비활성 + 안내(Chrome 데스크톱, USB 연결) |
 | `setConfig` 응답 없음 3 s | 재전송 1회 → 실패 표시, 디바이스 재연결 버튼 |
 | 펌웨어 JSON 파싱 실패 | `{"ok":false,"error":"parse"}`, 기존 Config 유지 (§4.2 공통 응답 규칙) |

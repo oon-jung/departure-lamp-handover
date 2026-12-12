@@ -47,7 +47,11 @@ export function ConnectStep({ onConnected, notice }: { onConnected(): void; noti
       }
     >
       <h3 className="text-lg font-bold">램프와 PC를 준비하세요</h3>
-      <p className="text-sm">USB 연결 → 기기 인식 → 설정 전송</p>
+      <ol className="divide-y divide-line border-y border-line">
+        {[['USB 연결', '램프의 ESP32를 이 컴퓨터에 USB로 연결해요.'], ['기기 인식', '연결된 램프를 자동으로 확인해요.'], ['설정 전송', '저장한 설정을 램프에 보내요.']].map(([label, description], index) => <li key={label} className="flex gap-5 py-4">
+          <span className="text-2xl font-medium text-sage">{index + 1}</span><div><p className="text-[15px] font-medium">{label}</p><p className="text-xs text-muted">{description}</p></div>
+        </li>)}
+      </ol>
       <p className="text-sm text-muted">물건·조명·방향 설정은 세부 설정에서 변경합니다.</p>
       {!supported ? (
         <p className="text-sm font-medium text-error">Chrome/Edge 데스크톱에서 USB로 연결해 주세요</p>

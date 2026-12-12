@@ -41,11 +41,11 @@ export function AppShell({ title, aside, ownerSlot, children }: AppShellProps) {
 
   return (
     <NavigationGuardContext.Provider value={navigate}>
-      <div className="flex min-h-screen">
+      <div className="flex min-h-screen bg-bg">
         <Sidebar onNavigate={navigate} />
-        <div className="flex min-w-0 flex-1 flex-col pb-16 lg:pb-0">
+        <div className="flex min-w-0 flex-1 flex-col pb-20 lg:pb-0">
           <TopBar title={title} ownerSlot={ownerSlot ?? <OwnerBadge />} />
-          <div className="flex flex-1 gap-6 p-6">
+          <div className="mx-auto flex w-full max-w-[1440px] flex-1 gap-6 px-4 pt-4 pb-8 sm:px-6 lg:px-12">
             <main className="min-w-0 flex-1">{children}</main>
             {aside}
           </div>

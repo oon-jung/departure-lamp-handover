@@ -34,12 +34,12 @@ export function SpeedRepeatTab() {
     updateDraft((c) => ({ ...c, timing: { ...c.timing, [key]: v } }));
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="timing-panel flex flex-col divide-y divide-line rounded-card border border-line bg-surface p-6">
       {SITUATIONS.map((s) => {
         const b = behaviors[s];
         const name = SITUATION_LABELS[s];
         return (
-          <Card key={s} role="group" aria-label={name} className="flex flex-col gap-3">
+          <Card key={s} role="group" aria-label={name} className="flex flex-col gap-4 rounded-none border-0 px-0 py-5">
             <h2 className="text-lg font-bold">{name}</h2>
             <div className="flex items-center justify-between gap-3 text-sm">
               <span className="font-medium">반복 횟수</span>
@@ -76,7 +76,7 @@ export function SpeedRepeatTab() {
           </Card>
         );
       })}
-      <Card>
+      <Card className="rounded-none border-0 px-0 py-5">
         <SliderField
           label="재알림 간격"
           value={timing.repeatIntervalMs}
@@ -87,7 +87,7 @@ export function SpeedRepeatTab() {
           onChange={(v) => setTiming('repeatIntervalMs', v)}
         />
       </Card>
-      <details className="rounded-card border border-line bg-surface p-5">
+      <details className="bg-surface pt-4">
         <summary className="min-h-[44px] cursor-pointer text-lg font-bold">고급</summary>
         <div className="mt-3 flex flex-col gap-3">
           {ADVANCED.map(({ key, label }) => {

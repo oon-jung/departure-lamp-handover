@@ -8,28 +8,51 @@ const CARD_H = 200;
 
 describe('placeCard', () => {
   it('centers the card when there is no target', () => {
-    expect(placeCard(null, VW, VH, CARD_W, CARD_H)).toEqual({ top: 300 });
+    expect(placeCard(null, VW, VH, CARD_W, CARD_H)).toEqual({ top: 300, left: 308 });
   });
 
   it('keeps the card centered when the target is out of the way (sidebar link)', () => {
     expect(
       placeCard({ top: 100, left: 20, width: 180, height: 44 }, VW, VH, CARD_W, CARD_H),
-    ).toEqual({ top: 300 });
+    ).toEqual({ top: 300, left: 308 });
   });
 
-  it('moves below a target that sits in the middle of the screen', () => {
+  it('places beside (right) a left-column target when room is available', () => {
+    const rect = { top: 200, left: 260, width: 320, height: 220 };
+    // r.right = 588; 588 + 16 + 384 = 988 > 984 (1000 - 16), let's use VW = 1200 for desktop 2-col
+    expect(placeCard(rect, 1200, VH, CARD_W, CARD_H)).toEqual({
+      top: 200 - 8,
+      left: 260 + 320 + 8 + 16,
+    });
+  });
+
+  it('places beside (left) a right-column target when right has no room', () => {
+    const rect = { top: 200, left: 720, width: 420, height: 220 };
+    expect(placeCard(rect, 1200, VH, CARD_W, CARD_H)).toEqual({
+      top: 200 - 8,
+      left: 720 - 8 - 16 - CARD_W,
+    });
+  });
+
+  it('moves below a centered target and aligns horizontally with it', () => {
     const rect = { top: 350, left: 300, width: 400, height: 100 };
-    expect(placeCard(rect, VW, VH, CARD_W, CARD_H)).toEqual({ top: 350 + 100 + 8 + 16 });
+    expect(placeCard(rect, VW, VH, CARD_W, CARD_H)).toEqual({
+      top: 350 + 100 + 8 + 16,
+      left: 308,
+    });
   });
 
-  it('moves above when there is no room below', () => {
-    const rect = { top: 400, left: 300, width: 400, height: 380 };
-    expect(placeCard(rect, VW, VH, CARD_W, CARD_H)).toEqual({ top: 400 - 8 - 16 - CARD_H });
+  it('moves above when there is no room below or beside', () => {
+    const rect = { top: 400, left: 200, width: 600, height: 380 };
+    expect(placeCard(rect, VW, VH, CARD_W, CARD_H)).toEqual({
+      top: 400 - 8 - 16 - CARD_H,
+      left: 308,
+    });
   });
 
   it('falls to the bottom edge when the target fills the screen', () => {
     const rect = { top: 10, left: 10, width: 980, height: 780 };
-    expect(placeCard(rect, VW, VH, CARD_W, CARD_H)).toEqual({ bottom: 16 });
+    expect(placeCard(rect, VW, VH, CARD_W, CARD_H)).toEqual({ bottom: 16, left: 308 });
   });
 });
 

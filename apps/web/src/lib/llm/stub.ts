@@ -74,12 +74,13 @@ function propose({ messages, currentConfig }: ProviderInput): ProviderOutput {
   };
 
   const changes: string[] = [];
-  if (mentioned.length) changes.push(`받침판을 ${mentioned.map((id) => KNOWN_ITEMS[id].label).join(' → ')} 순서로 챙기도록`);
-  if (intensity) changes.push(intensity === 'low' ? '동작을 은은하게' : '동작을 확실하게');
-  if (repeatIntervalMs) changes.push(`${repeatIntervalMs / 1000}초마다 다시 알려 주도록`);
-  const summary = changes.length ? `${changes.join(', ')} 바꿨어요.` : '기본 설정을 그대로 제안드려요.';
+  if (mentioned.length === 1) changes.push(`${items[0].label} 알림을 준비했어요.`);
+  else if (mentioned.length > 1) changes.push(`${items.map(item => item.label).join(' → ')} 순서로 준비했어요.`);
+  if (intensity) changes.push(intensity === 'low' ? '램프가 작게 움직이도록 준비했어요.' : '램프가 또렷하게 움직이도록 준비했어요.');
+  if (repeatIntervalMs) changes.push(`${repeatIntervalMs / 1000}초마다 다시 알려드릴게요.`);
+  const summary = changes.length ? changes.join(' ') : '현재 설정을 먼저 확인해 주세요.';
 
-  return { assistantMessage: `${summary} 직접 다듬기에서 더 바꿀 수 있어요.`, planInput };
+  return { assistantMessage: `${summary} 아래 ‘이 설정 적용’을 누르면 저장돼요.`, planInput };
 }
 
 export function createStubProvider(): PlanProvider {

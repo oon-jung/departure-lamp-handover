@@ -15,7 +15,7 @@ describe('stub provider', () => {
     expect(plan.name).toBe('내 설정');
     expect(Object.values(plan.behaviors).every((b) => b.intensity === 'low')).toBe(true);
     expect(plan.timing.repeatIntervalMs).toBe(8000);
-    expect(out.assistantMessage).toContain('직접 다듬기에서 더 바꿀 수 있어요');
+    expect(out.assistantMessage).toContain('이 설정 적용');
   });
 
   it('puts only the mentioned earbuds on the pad', async () => {
@@ -23,7 +23,7 @@ describe('stub provider', () => {
     const plan = LampPlanInputSchema.parse(out.planInput);
     expect(plan.items.map((i) => i.id)).toEqual(['earbuds']);
     expect(plan.items[0]).toMatchObject({ label: '에어팟', oledLabel: 'Earbuds', enabled: true, switchIndex: 0 });
-    expect(out.assistantMessage).toContain('에어팟 순서로');
+    expect(out.assistantMessage).toContain('에어팟 알림');
   });
 
   it('fills up to three pads in mention order', async () => {

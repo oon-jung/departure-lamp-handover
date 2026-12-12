@@ -66,7 +66,7 @@ describe('POST /api/plan', () => {
     expect(propose).not.toHaveBeenCalled();
   });
 
-  it('falls back to DEFAULT_CONFIG after one retry, keeping the caller calibration', async () => {
+  it('returns no proposal after invalid plans', async () => {
     const good = LampPlanInputSchema.parse(DEFAULT_CONFIG);
     const bad = { ...good, items: [{ ...good.items[0], oledLabel: '지갑' }, ...good.items.slice(1)] };
     const propose = vi.fn().mockResolvedValue({ assistantMessage: 'x', planInput: bad });
@@ -89,9 +89,8 @@ describe('POST /api/plan', () => {
     expect(propose).toHaveBeenCalledTimes(2);
     const body = PlanResponseSchema.parse(await res.json());
     expect(body.assistantMessage).toBe(FALLBACK_MESSAGE);
-    expect(body.assistantMessage).toBe('제안을 만들지 못해 기본 설정으로 시작합니다. 직접 다듬기에서 바꿔 보세요.');
-    expect(body.configChanged).toBe(true);
-    expect(body.config).toEqual({ ...DEFAULT_CONFIG, calibration });
+    expect(body.configChanged).toBe(false);
+    expect(body.config).toBeNull();
   });
 
   it('reduces 400 issues to paths in production', async () => {
@@ -113,13 +112,13 @@ describe('POST /api/plan', () => {
     spy.mockRestore();
   });
 
-  it('returns 502 with the default-based fallback when a config exists', async () => {
+  it('returns 502 without a replacement plan when a config exists', async () => {
     vi.stubEnv('LLM_PROVIDER', 'claude');
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const res = await call({ messages: [{ role: 'user', content: '안녕' }], currentConfig: DEFAULT_CONFIG });
     expect(res.status).toBe(502);
     const body = await res.json();
-    expect(body.config.items).toHaveLength(3);
+    expect(body.config).toBeNull();
     expect(body.assistantMessage).toBe(FALLBACK_MESSAGE);
     spy.mockRestore();
   });

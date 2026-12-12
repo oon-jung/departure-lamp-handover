@@ -11,12 +11,7 @@ export const SANDBOX_SCENARIO: Scenario = {
 };
 
 export type SituationButtonId =
-  | 'approach'
-  | 'keysMissing'
-  | 'keysTaken'
-  | 'allPacked'
-  | 'doorOpen'
-  | 'reset';
+  'approach' | 'keysMissing' | 'keysTaken' | 'allPacked' | 'doorOpen' | 'reset';
 
 export const SITUATION_BUTTONS: { id: SituationButtonId; label: string }[] = [
   { id: 'approach', label: '접근 감지' },
@@ -27,14 +22,14 @@ export const SITUATION_BUTTONS: { id: SituationButtonId; label: string }[] = [
   { id: 'reset', label: '대기로 초기화' },
 ];
 
-export function eventsFor(id: Exclude<SituationButtonId, 'reset'>, tMs: number): ScenarioEvent[] {
+export function eventsFor(id: Exclude<SituationButtonId, 'reset'>, tMs: number, itemSlot: 0 | 1 | 2 = 1): ScenarioEvent[] {
   switch (id) {
     case 'approach':
       return [{ type: 'pir', value: true, tMs }];
     case 'keysMissing':
-      return [{ type: 'switch', index: 1, remaining: true, tMs }];
+      return [{ type: 'switch', index: itemSlot, remaining: true, tMs }];
     case 'keysTaken':
-      return [{ type: 'switch', index: 1, remaining: false, tMs }];
+      return [{ type: 'switch', index: itemSlot, remaining: false, tMs }];
     case 'allPacked':
       return [
         { type: 'switch', index: 0, remaining: false, tMs },

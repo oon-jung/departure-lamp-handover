@@ -149,3 +149,20 @@ describe('buildTimeline', () => {
     expect(at(t, 4400)).toMatchObject({ pan: 90, tilt: 110 });
   });
 });
+
+it('aims at the remaining pad when two custom items share an item type', () => {
+  const config: typeof DEFAULT_CONFIG = {
+    ...DEFAULT_CONFIG,
+    items: [
+      { id: 'custom', label: '휴대폰', oledLabel: 'Phone', switchIndex: 0, enabled: true },
+      { id: 'custom', label: '출입증', oledLabel: 'Badge', switchIndex: 2, enabled: true },
+    ],
+  };
+  const timeline = buildTimeline(config, {
+    ...SCENARIOS.PARTIAL_PICKUP_DURING_ALERT,
+    initialRemaining: [true, false, true],
+  });
+  const frame = timeline.keyframes.find(f => f.tMs === 3100)!;
+  expect(frame.oledText).toBe('Missing:\nBadge');
+  expect(frame.pan).toBe(config.calibration.pan.slots[2]);
+});

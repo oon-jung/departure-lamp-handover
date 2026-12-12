@@ -1,5 +1,5 @@
 import { MOTION_CONSTANTS } from '@lamp/schema';
-import type { BehaviorSpec, ItemId, LampConfig, Situation } from '@lamp/schema';
+import type { BehaviorSpec, ItemId, ItemSlot, LampConfig, Situation } from '@lamp/schema';
 import type { LampState, MachineEvent, SensorSnapshot } from './types.js';
 
 export function behaviorTotalMs(spec: BehaviorSpec): number {
@@ -10,14 +10,14 @@ export function remainingItems(
   config: LampConfig,
   remaining: [boolean, boolean, boolean],
 ): ItemId[] {
-  const out: ItemId[] = [];
-  for (const item of config.items) {
-    if (item.enabled && remaining[item.switchIndex]) out.push(item.id);
-  }
-  return out;
+  return remainingSlots(config, remaining).map(item => item.id);
 }
 
-function sameList(a: ItemId[], b: ItemId[]): boolean {
+export function remainingSlots(config: LampConfig, remaining: SensorSnapshot['remaining']): ItemSlot[] {
+  return config.items.filter(item => item.enabled && remaining[item.switchIndex]);
+}
+
+function sameList(a: ItemSlot[], b: ItemSlot[]): boolean {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
   return true;
@@ -33,8 +33,8 @@ export class LampStateMachine {
   private prevPir = false;
   private prevDoor = false;
   /** Item gazed at by the latest missing-item alert; rotation continues from it even if the list shrank. */
-  private lastGazeItem: ItemId | null = null;
-  private lastRemaining: ItemId[] = [];
+  private lastGazeItem: ItemSlot | null = null;
+  private lastRemaining: ItemSlot[] = [];
 
   constructor(
     private readonly config: LampConfig,
@@ -61,7 +61,7 @@ export class LampStateMachine {
     if (sensors.pir) this.lastPirTrueMs = nowMs;
 
     const events: MachineEvent[] = [];
-    const rem = remainingItems(this.config, sensors.remaining);
+    const rem = remainingSlots(this.config, sensors.remaining);
 
     if (doorRise && rem.length > 0 && this._state !== 'DOOR_WARNING') {
       this.enter('DOOR_WARNING', nowMs, rem, events);
@@ -106,7 +106,7 @@ export class LampStateMachine {
     return events;
   }
 
-  private tickMissing(nowMs: number, rem: ItemId[], events: MachineEvent[]): void {
+  private tickMissing(nowMs: number, rem: ItemSlot[], events: MachineEvent[]): void {
     if (nowMs - this.lastPirTrueMs >= this.config.timing.presenceTimeoutMs) {
       this.enter('IDLE', nowMs, rem, events);
       return;
@@ -118,7 +118,7 @@ export class LampStateMachine {
     }
     if (!sameList(rem, this.lastRemaining)) {
       this.lastRemaining = rem;
-      events.push({ type: 'state', tMs: nowMs, state: 'MISSING', remaining: rem });
+      events.push({ type: 'state', tMs: nowMs, state: 'MISSING', remaining: rem.map(item => item.id) });
       // design §3.4 / D4: the gazed item was picked up → re-alert toward the next item now
       // (alert() resets lastAlertStartMs, so the repeat timer restarts too)
       if (this.lastGazeItem !== null && !rem.includes(this.lastGazeItem)) {
@@ -139,22 +139,22 @@ export class LampStateMachine {
     }
   }
 
-  private enter(next: LampState, nowMs: number, rem: ItemId[], events: MachineEvent[]): void {
+  private enter(next: LampState, nowMs: number, rem: ItemSlot[], events: MachineEvent[]): void {
     if (next === 'IDLE' && this._state !== 'IDLE') this.lastIdleEntryMs = nowMs;
     this._state = next;
     this.stateEnteredMs = nowMs;
     this.lastRemaining = rem;
-    events.push({ type: 'state', tMs: nowMs, state: next, remaining: rem });
+    events.push({ type: 'state', tMs: nowMs, state: next, remaining: rem.map(item => item.id) });
   }
 
   private alert(
     situation: Situation,
     nowMs: number,
-    rem: ItemId[],
-    gazeItem: ItemId | null,
+    rem: ItemSlot[],
+    gazeItem: ItemSlot | null,
     events: MachineEvent[],
   ): void {
     this.lastAlertStartMs = nowMs;
-    events.push({ type: 'alert', tMs: nowMs, situation, remaining: rem, gazeItem });
+    events.push({ type: 'alert', tMs: nowMs, situation, remaining: rem.map(item => item.id), gazeItem: gazeItem?.id ?? null, gazeSlot: gazeItem?.switchIndex ?? null });
   }
 }

@@ -8,7 +8,6 @@ export const OLLAMA_DEFAULT_BASE_URL = 'http://localhost:11434/v1';
 export const OLLAMA_DEFAULT_MODEL = 'qwen3:8b';
 
 const REFUSAL_MESSAGE = '이 요청은 도와드리기 어려워요. 챙길 물건과 순서를 말씀해 주시면 설정을 제안할게요.';
-const PLAN_READY_MESSAGE = '추천 설정을 만들었어요. 확인 후 적용해 주세요.';
 const ASK_ITEMS_MESSAGE = '어떤 물건을 자주 잊으시나요?';
 const UNREADABLE_MESSAGE = '제안을 읽지 못했어요. 다시 말씀해 주시면 다시 만들어 볼게요.';
 
@@ -156,7 +155,7 @@ export function createOpenAiCompatProvider(options: OpenAiCompatOptions): PlanPr
       if (call) {
         try {
           const planInput: unknown = JSON.parse(call.function?.arguments ?? '');
-          return { assistantMessage: text || PLAN_READY_MESSAGE, planInput };
+          return { assistantMessage: text, planInput };
         } catch {
           return { assistantMessage: UNREADABLE_MESSAGE, planInput: null };
         }

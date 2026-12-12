@@ -24,12 +24,22 @@ describe('store hydration', () => {
       ...DEFAULT_CONFIG,
       items: DEFAULT_CONFIG.items.map((it, i) => (i === 0 ? { ...it, label: '저장된물건' } : it)),
     };
-    localStorage.setItem(
+    // 보관소는 페이지 수명 메모리라, 같은 모듈 인스턴스의 lampStorage에 심어야 StoreHydrator가 읽는다.
+    const { useLampStore, lampStorage } = await import('@/store/useLampStore');
+    lampStorage.setItem(
       'lamp-config-v1',
-      JSON.stringify({ state: { config: saved, draft: saved, messages: [], proposal: null, tutorial: INITIAL_TUTORIAL }, version: 4 }),
+      JSON.stringify({
+        state: {
+          config: saved,
+          draft: saved,
+          messages: [],
+          proposal: null,
+          tutorial: INITIAL_TUTORIAL,
+        },
+        version: 4,
+      }),
     );
     const { StoreHydrator } = await import('@/store/StoreHydrator');
-    const { useLampStore } = await import('@/store/useLampStore');
     const { ItemsCard } = await import('@/features/home/components/ItemsCard');
 
     const App = ({ hydrate }: { hydrate: boolean }) => (
@@ -48,7 +58,9 @@ describe('store hydration', () => {
     const errors: unknown[] = [];
     let root!: ReturnType<typeof hydrateRoot>;
     await act(async () => {
-      root = hydrateRoot(container, <App hydrate={false} />, { onRecoverableError: (e) => errors.push(e) });
+      root = hydrateRoot(container, <App hydrate={false} />, {
+        onRecoverableError: (e) => errors.push(e),
+      });
     });
     expect(errors).toEqual([]);
     expect(container.textContent).not.toContain('저장된물건');
@@ -85,11 +97,20 @@ describe('store hydration', () => {
   });
 
   it('falls back to unconfigured when the persisted config is invalid', async () => {
-    localStorage.setItem(
+    const { useLampStore, lampStorage } = await import('@/store/useLampStore');
+    lampStorage.setItem(
       'lamp-config-v1',
-      JSON.stringify({ state: { config: { bogus: true }, draft: { bogus: true }, messages: [], proposal: null, tutorial: INITIAL_TUTORIAL }, version: 4 }),
+      JSON.stringify({
+        state: {
+          config: { bogus: true },
+          draft: { bogus: true },
+          messages: [],
+          proposal: null,
+          tutorial: INITIAL_TUTORIAL,
+        },
+        version: 4,
+      }),
     );
-    const { useLampStore } = await import('@/store/useLampStore');
     await useLampStore.persist.rehydrate();
     expect(useLampStore.getState().config).toBeNull();
     expect(useLampStore.getState().draft).toEqual(EMPTY_DRAFT);

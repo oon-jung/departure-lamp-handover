@@ -16,6 +16,8 @@ const PAD_Z = 0.22;
 const INDICES = [0, 1, 2] as const;
 
 export interface LampModelProps {
+  studio?: boolean;
+  entryMotion?: { personSec: number; doorSec: number };
   pan: number;
   tilt: number;
   led: number;

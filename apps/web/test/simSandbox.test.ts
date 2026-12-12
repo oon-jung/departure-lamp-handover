@@ -45,3 +45,7 @@ describe('sandbox', () => {
     expect(events).toHaveLength(1);
   });
 });
+
+it('injects the item button into the configured pad', () => {
+  expect(eventsFor('keysTaken', 120, 0)).toEqual([{type: 'switch', index: 0, remaining: false, tMs: 120}]);
+});

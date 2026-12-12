@@ -13,7 +13,7 @@ export type ChatError =
 
 export const RATE_LIMITED_MESSAGE = '잠시 후 다시 시도해 주세요. 설정에서 직접 바꿀 수도 있어요.';
 export const NETWORK_MESSAGE = '연결이 불안정해요. 잠시 후 다시 시도해 주세요.';
-const PROVIDER_FAILED_FALLBACK = '추천을 만드는 데 문제가 있어 기본 설정을 보여 드려요.';
+const PROVIDER_FAILED_FALLBACK = '추천을 만들지 못했어요. 다시 시도해 주세요.';
 
 // 요청 소유권은 마운트와 무관하게 하나만 둔다 (모듈 범위). 세대 번호가 바뀌면 이전 응답은 버린다.
 let generation = 0;
@@ -65,13 +65,13 @@ export function useChat(): UseChatResult {
     const current = () => gen === generation;
     setError(null);
     useLampStore.getState().addMessage({ role: 'user', content });
-    const { messages: all, config } = useLampStore.getState();
+    const { messages: all, config, proposal: pendingProposal } = useLampStore.getState();
     const payload = all.slice(-20).map((m) => ({ role: m.role, content: m.content }));
     try {
       const res = await fetch('/api/plan', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ messages: payload, currentConfig: config }),
+        body: JSON.stringify({ messages: payload, currentConfig: pendingProposal ?? config }),
         signal: abort.signal,
       });
       const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
@@ -82,13 +82,12 @@ export function useChat(): UseChatResult {
         s.addMessage({ role: 'assistant', content: RATE_LIMITED_MESSAGE });
       } else if (res.status === 502) {
         setError({ kind: 'provider_failed' });
-        if (body.config) s.setProposal(body.config as LampConfig);
         s.addMessage({
           role: 'assistant',
           content: typeof body.assistantMessage === 'string' ? body.assistantMessage : PROVIDER_FAILED_FALLBACK,
         });
       } else if (res.ok) {
-        if (body.config) s.setProposal(body.config as LampConfig);
+        if (body.config) s.setProposal(body.config as LampConfig, content);
         s.addMessage({ role: 'assistant', content: String(body.assistantMessage ?? '') });
       } else {
         setError({ kind: 'network' });

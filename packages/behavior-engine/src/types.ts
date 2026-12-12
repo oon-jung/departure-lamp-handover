@@ -1,4 +1,4 @@
-import type { ItemId, Situation } from '@lamp/schema';
+import type { ItemId, ItemSlot, Situation } from '@lamp/schema';
 
 export type LampState = 'IDLE' | 'CHECKING' | 'ALL_READY' | 'MISSING' | 'DOOR_WARNING';
 
@@ -17,6 +17,7 @@ export type MachineEvent =
       situation: Situation;
       remaining: ItemId[];
       gazeItem: ItemId | null;
+      gazeSlot?: ItemSlot['switchIndex'] | null;
     };
 
 export interface Keyframe {

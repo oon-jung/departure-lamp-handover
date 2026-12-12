@@ -81,7 +81,7 @@ export function parseLastMessage(text: string): ProviderOutput {
   const assistantMessage = typeof obj.assistantMessage === 'string' ? obj.assistantMessage.trim() : '';
   const planInput = obj.planInput && typeof obj.planInput === 'object' ? obj.planInput : null;
   if (!assistantMessage && !planInput) throw new Error('codex returned an empty answer');
-  return { assistantMessage: assistantMessage || '설정을 제안드려요.', planInput };
+  return { assistantMessage, planInput };
 }
 
 const defaultRunner: CodexRunner = ({ bin, args, stdin, cwd, env, timeoutMs }) =>

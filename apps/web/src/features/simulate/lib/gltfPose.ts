@@ -1,5 +1,7 @@
 import type { ItemId } from '@lamp/schema';
+import { Group } from 'three';
 import type { Light, Material, Mesh, MeshStandardMaterial, Object3D } from 'three';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { doorToRad, ledToIntensity, panToRad, tiltToRad } from './pose';
 
 /** 받침판 0·1·2의 three x 좌표 (lamp.blend 실측). */
@@ -9,7 +11,14 @@ export const ITEM_MODEL_NAMES = {
   keys: 'Item_keys',
   umbrella: 'Item_umbrella',
 } as const;
+/** LED 세기에 따라 발광하는 메시. 노드 이름(옛 램프) 또는 재질 이름(새 램프 `lamp-arm.glb`)으로 찾는다. */
 export const GLOW_NAMES = ['Bulb', 'LedRing', 'ShadeInner', 'LightBeam'] as const;
+export const GLOW_MATERIALS = GLOW_NAMES;
+/**
+ * `lamp.glb`(방·받침판·물건·문·사람)에서 떼어내는 옛 램프 노드. 램프 본체는 `lamp-arm.glb`가 대신한다.
+ * `OLED_*` 글자 객체는 `userData.lampOledText`로 찾아 함께 뗀다.
+ */
+export const LEGACY_LAMP_NODES = ['LampRig', 'OledScreen', 'OledStand'] as const;
 export const PAD_LED_NAMES = ['PadLed0', 'PadLed1', 'PadLed2'] as const;
 /** PadLed 켜짐 세기. */
 export const PAD_LED_EMISSIVE = 3;
@@ -26,8 +35,12 @@ export const PERSON_AT_DOOR = [1.35, -0.9, 0] as const;
  */
 const PAN_SIGN = -1;
 const DOOR_SIGN = -1;
-/** 틸트 rest(서보 90°)에서 머리가 책상 쪽으로 숙이는 기본 각. 블렌더 대기 포즈(0.31 rad)보다 더 숙여 책상 앞쪽을 본다(0.7 rad ≈ 40°). 서보 110°면 받침판에 닿는다. */
-export const TILT_REST_RAD = 0.7;
+/**
+ * 틸트 rest(서보 90°)에서 머리가 숙이는 기본 각. lamp-arm.glb의 머리는 책상에서 0.17 m 높이라
+ * 조금만 숙인다(0.2 rad ≈ 11°): 대기 중에는 거의 정면(사용자 쪽)을 보고, 서보 110°(`tilt.down`)에서
+ * 빛이 받침판(x ±0.38)에 닿는다. 옛 램프(머리 높이 0.45 m)는 0.7 rad이었다.
+ */
+export const TILT_REST_RAD = 0.2;
 
 type Slots<T> = [T, T, T];
 
@@ -74,22 +87,86 @@ function remember(store: Record<string, unknown>, key: string, initial: number):
   return store[key] as number;
 }
 
+function materialName(m: Mesh): string {
+  const mat = Array.isArray(m.material) ? m.material[0] : m.material;
+  return mat?.name ?? '';
+}
+
+/** 발광 메시 전부. 새 램프의 LED 비드 12개는 노드 이름이 `LedBead*`이지만 재질이 `LedRing`이다. */
+export function glowMeshes(scene: Object3D): Mesh[] {
+  const names = new Set<string>(GLOW_NAMES);
+  const found: Mesh[] = [];
+  scene.traverse((o) => {
+    const m = o as Mesh;
+    if (m.isMesh && (names.has(m.name) || names.has(materialName(m)))) found.push(m);
+  });
+  return found;
+}
+
 /**
  * useGLTF 캐시의 재질은 복제본끼리 공유되므로, 포즈가 바꾸는 발광 재질만 복제본 전용으로 만든다.
- * SkeletonUtils.clone 직후 한 번 호출한다.
+ * 같은 재질을 쓰는 메시(LED 비드 12개)는 복제본 하나를 함께 쓴다. 장면을 합친 직후 한 번 호출한다.
  */
 export function cloneLampMaterials(scene: Object3D): void {
-  for (const name of [...GLOW_NAMES, ...PAD_LED_NAMES]) {
+  const shared = new Map<Material, Material>();
+  const cloneOne = (mat: Material) => {
+    let c = shared.get(mat);
+    if (!c) {
+      c = mat.clone();
+      shared.set(mat, c);
+    }
+    return c;
+  };
+  const targets = [...glowMeshes(scene)];
+  for (const name of PAD_LED_NAMES) {
     const m = firstMesh(scene.getObjectByName(name));
-    if (!m) continue;
-    m.material = Array.isArray(m.material)
-      ? m.material.map((x: Material) => x.clone())
-      : m.material.clone();
+    if (m) targets.push(m);
+  }
+  for (const m of targets) {
+    m.material = Array.isArray(m.material) ? m.material.map(cloneOne) : cloneOne(m.material);
   }
 }
 
+/** 발광 재질 복제본을 해제한다. 지오메트리는 캐시와 공유라 건드리지 않는다. */
+export function disposeLampMaterials(scene: Object3D): void {
+  const seen = new Set<Material>();
+  const targets = [...glowMeshes(scene)];
+  for (const name of PAD_LED_NAMES) {
+    const m = firstMesh(scene.getObjectByName(name));
+    if (m) targets.push(m);
+  }
+  for (const m of targets) {
+    for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+      if (seen.has(mat)) continue;
+      seen.add(mat);
+      mat.dispose();
+    }
+  }
+}
+
+/**
+ * 두 glb를 한 장면으로 합친다. `environment`(lamp.glb)에서 옛 램프를 떼고 `arm`(lamp-arm.glb)의 램프 본체를 넣는다.
+ * 둘 다 Blender 원점이 같아(받침판 z≈0, 램프 Root z=-0.25) 그대로 겹친다. 캐시 원본은 복제만 하고 바꾸지 않는다.
+ */
+export function composeLampScene(environment: Object3D, arm: Object3D): Group {
+  const env = cloneSkinned(environment);
+  const legacy: Object3D[] = [];
+  env.traverse((o) => {
+    if ((LEGACY_LAMP_NODES as readonly string[]).includes(o.name) || o.userData.lampOledText) {
+      legacy.push(o);
+    }
+  });
+  for (const node of legacy) node.parent?.remove(node);
+
+  const group = new Group();
+  group.name = 'LampScene';
+  group.add(env, cloneSkinned(arm));
+  cloneLampMaterials(group);
+  return group;
+}
+
 /** 복제된 glb 장면에 포즈를 쓴다. 노드가 없으면 조용히 건너뛴다. */
-export function applyLampPose(scene: Object3D, pose: LampPose): void {
+export function applyLampPose(scene: Object3D, pose: LampPose, animatedEntry = false): void {
   const pan = scene.getObjectByName('Pan');
   if (pan) {
     const base = remember(pan.userData, 'restRotY', pan.rotation.y);
@@ -115,8 +192,8 @@ export function applyLampPose(scene: Object3D, pose: LampPose): void {
   }
 
   const level = ledToIntensity(pose.led);
-  for (const name of GLOW_NAMES) {
-    const mat = standardMaterial(scene.getObjectByName(name));
+  for (const mesh of glowMeshes(scene)) {
+    const mat = standardMaterial(mesh);
     if (!mat) continue;
     const base = remember(mat.userData, 'baseEmissive', mat.emissiveIntensity);
     mat.emissiveIntensity = base * level;
@@ -131,6 +208,7 @@ export function applyLampPose(scene: Object3D, pose: LampPose): void {
     if (mat) mat.emissiveIntensity = pose.remaining[i] ? PAD_LED_EMISSIVE : 0;
   });
 
+  if (animatedEntry) return;
   const door = scene.getObjectByName('DoorPivot');
   if (door) {
     const base = remember(door.userData, 'restRotY', door.rotation.y);
@@ -147,3 +225,11 @@ export function applyLampPose(scene: Object3D, pose: LampPose): void {
     }
   }
 }
+
+/**
+ * 홈의 컴팩트 무대(studio)에서 숨기는 환경 노드. 램프·받침판·물건은 남긴다.
+ * 벽은 `WallBack`/`WallLeft`만 가리킨다. 접두사 `Wall`로 쓰면 지갑(`WalletBody`)까지 사라진다.
+ * 바닥까지 늘어지는 전원선(`WallCable`)은 바닥이 없는 무대에서는 숨긴다.
+ */
+export const STUDIO_HIDDEN_NODES =
+  /^(Console|Door|Floor$|Frame|Wall(Back|Left|Cable)$|Leaf|Pot$|Person$|OutsideLight$|ReedSwitch$)/;

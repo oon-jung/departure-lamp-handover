@@ -1,5 +1,5 @@
 import { INTENSITY_SCALE, MOTION_CONSTANTS } from '@lamp/schema';
-import type { BehaviorSpec, ItemId, LampConfig, Situation } from '@lamp/schema';
+import type { BehaviorSpec, ItemId, ItemSlot, LampConfig, Situation } from '@lamp/schema';
 import { resolveGaze, restPose } from './gaze.js';
 import type { Pose } from './gaze.js';
 import { ledAt } from './led.js';
@@ -75,7 +75,7 @@ function oscillation(
 export function buildMotion(
   config: LampConfig,
   situation: Situation,
-  gazeItem: ItemId | null,
+  gazeItem: ItemId | ItemSlot | null,
   startMs: number,
   oledText: string | null,
   from: Pose = restPose(config),

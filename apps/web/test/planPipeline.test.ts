@@ -45,8 +45,8 @@ describe('runPlan', () => {
     const res = await runPlan(provider, req);
     expect(propose).toHaveBeenCalledTimes(2);
     expect(res.assistantMessage).toBe(FALLBACK_MESSAGE);
-    expect(res.configChanged).toBe(true);
-    expect(res.config?.calibration).toEqual(currentConfig.calibration);
+    expect(res.configChanged).toBe(false);
+    expect(res.config).toBeNull();
   });
 
   it('returns no config when planInput is null', async () => {
@@ -60,4 +60,22 @@ describe('runPlan', () => {
     const res = await runPlan(provider, { ...req, currentConfig: null });
     expect(res).toEqual({ assistantMessage: FALLBACK_MESSAGE_EMPTY, config: null, configChanged: false });
   });
+});
+
+
+it('explains the actual renamed item and save action when the model supplies no explanation', async () => {
+  const renamed = { ...good, items: good.items.map(item => item.id === 'keys' ? { ...item, label: '차키', oledLabel: 'CarKeys' } : item) };
+  const { provider } = fake({ assistantMessage: '', planInput: renamed });
+  const result = await runPlan(provider, req);
+  expect(result.assistantMessage).toContain('열쇠 → 차키');
+  expect(result.assistantMessage).toContain('이 설정 적용');
+  expect(result.assistantMessage).not.toContain('OLED');
+  expect(result.config?.items[1].label).toBe('차키');
+});
+
+it('shows the requested item order for a first setup without a model explanation', async () => {
+  const { provider } = fake({ assistantMessage: '', planInput: good });
+  const result = await runPlan(provider, { ...req, currentConfig: null });
+  expect(result.assistantMessage).toContain('지갑 → 열쇠 → 우산');
+  expect(result.assistantMessage).toContain('이 설정 적용');
 });

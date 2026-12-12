@@ -1,6 +1,6 @@
 {
   "version": "2.0",
-  "lastUpdated": "2026-11-20T03:40:00.000Z",
+  "lastUpdated": "2026-12-10T14:01:28.635Z",
   "activeFeatures": [
     "departure-assistant-lamp",
     "scratchpad",
@@ -10,7 +10,8 @@
     "customize",
     "auth",
     "tools",
-    "apply"
+    "apply",
+    "simulate"
   ],
   "primaryFeature": "departure-assistant-lamp",
   "features": {
@@ -82,9 +83,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-11-10T20:15:44.279Z",
-        "lastUpdated": "2026-11-19T17:56:02.051Z"
+        "lastUpdated": "2026-12-10T14:01:28.635Z"
       },
-      "lastFile": "/private/tmp/claude-501/-Users-woon-orca-projects--Physical-Computing-Lamp/4ec4b357-2eb7-40f2-a293-10ed4a403419/scratchpad/i2.py"
+      "lastFile": "/private/tmp/claude-501/-Users-woon-orca-projects--Physical-Computing-Lamp/4ec4b357-2eb7-40f2-a293-10ed4a403419/scratchpad/make_software_docx.js"
     },
     "web": {
       "phase": "do",
@@ -95,9 +96,9 @@
       "documents": {},
       "timestamps": {
         "started": "2026-11-19T16:31:50.589Z",
-        "lastUpdated": "2026-11-19T17:54:51.600Z"
+        "lastUpdated": "2026-11-25T11:15:40.529Z"
       },
-      "lastFile": "/Users/woon/orca/workspaces/[Physical Computing]Lamp/web-plan2/apps/web/src/app/layout.tsx"
+      "lastFile": "/Users/woon/orca/projects/[Physical Computing]Lamp/apps/web/test/lampGlb.test.ts"
     },
     "home": {
       "phase": "do",
@@ -176,6 +177,19 @@
         "lastUpdated": "2026-11-19T17:56:09.554Z"
       },
       "lastFile": "/Users/woon/orca/workspaces/[Physical Computing]Lamp/web-plan2/apps/web/src/features/apply/components/SensorCheckStep.tsx"
+    },
+    "simulate": {
+      "phase": "do",
+      "phaseNumber": 3,
+      "matchRate": null,
+      "iterationCount": 0,
+      "requirements": [],
+      "documents": {},
+      "timestamps": {
+        "started": "2026-11-25T11:06:41.141Z",
+        "lastUpdated": "2026-11-25T11:07:28.659Z"
+      },
+      "lastFile": "/Users/woon/orca/projects/[Physical Computing]Lamp/apps/web/src/features/simulate/components/TextSprite.tsx"
     }
   },
   "pipeline": {
@@ -186,7 +200,7 @@
   "session": {
     "startedAt": "2026-11-09T05:30:32.385Z",
     "onboardingCompleted": false,
-    "lastActivity": "2026-11-19T17:56:09.554Z"
+    "lastActivity": "2026-12-10T14:01:28.635Z"
   },
   "history": [
     {
@@ -1084,6 +1098,36 @@
       "at": "2026-11-20T03:40:00.000Z",
       "feature": "web-app",
       "event": "feat/web-plan2 merged into master (175a1ee), tools/check.sh green; gap analysis round 2: overall 83%, web 92%, foundation 97%; true gaps 0 high / 3 medium / 12 low"
+    },
+    {
+      "timestamp": "2026-11-20T17:52:03.869Z",
+      "feature": "web",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-11-25T11:06:41.141Z",
+      "feature": "simulate",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-11-25T11:07:28.659Z",
+      "feature": "simulate",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-11-25T11:15:40.529Z",
+      "feature": "web",
+      "phase": "do",
+      "action": "updated"
+    },
+    {
+      "timestamp": "2026-12-10T14:01:28.635Z",
+      "feature": "scratchpad",
+      "phase": "do",
+      "action": "updated"
     }
   ]
 }

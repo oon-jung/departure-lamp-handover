@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { CheckIcon } from '@/components/Icons';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SETUP_LINKS } from '@/lib/setupLinks';
 import { useHydrated } from '@/store/useHydrated';
@@ -14,6 +15,14 @@ import { SendStep } from './SendStep';
 import { SensorCheckStep } from './SensorCheckStep';
 
 type Step = 1 | 2 | 3 | 4 | 5;
+
+const STEP_LABELS: { step: Step; label: string }[] = [
+  { step: 1, label: '연결' },
+  { step: 2, label: '인식' },
+  { step: 3, label: '전송' },
+  { step: 4, label: '완료' },
+  { step: 5, label: '점검' },
+];
 
 const LOST = '연결이 끊겼어요. 케이블을 확인하고 다시 연결해 주세요';
 
@@ -45,7 +54,7 @@ export function ApplySteps() {
     void disconnect();
   };
 
-  if (!hydrated) return <div className="h-40 rounded-card bg-soft" />;
+  if (!hydrated) return <div className="h-40 animate-pulse rounded-card bg-soft" />;
 
   return (
     <>
@@ -64,6 +73,38 @@ export function ApplySteps() {
         </div>
       ) : (
         <div data-tutorial="apply-steps" className="flex flex-col gap-6 max-[599px]:hidden">
+          <nav aria-label="전송 단계" className="grid grid-cols-5 gap-2">
+            {STEP_LABELS.map((item) => {
+              const active = item.step === step;
+              const passed = item.step < step;
+              return (
+                <div
+                  key={item.step}
+                  className={`flex items-center gap-2 border-b-2 px-1 py-3 text-xs font-medium transition ${
+                    active
+                      ? 'border-accent text-accent'
+                      : passed
+                        ? 'border-sage text-ink'
+                        : 'border-line text-faint'
+                  }`}
+                >
+                  <span
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                      active
+                        ? 'bg-accent text-surface'
+                        : passed
+                          ? 'bg-soft text-accent'
+                          : 'bg-line/70 text-muted'
+                    }`}
+                  >
+                    {passed ? <CheckIcon size={12} /> : item.step}
+                  </span>
+                  <span className="truncate">{item.label}</span>
+                </div>
+              );
+            })}
+          </nav>
+
           {step === 1 && <ConnectStep notice={notice} onConnected={() => go(2)} />}
           {step === 2 && <RecognizeStep onNext={() => go(3)} onDisconnect={leave} />}
           {step === 3 && (

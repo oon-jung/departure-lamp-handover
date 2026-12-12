@@ -4,7 +4,7 @@ export function Card({ className = '', ...rest }: HTMLAttributes<HTMLDivElement>
   return (
     <div
       {...rest}
-      className={`rounded-card border border-line bg-surface p-5 ${className}`}
+      className={`rounded-card border border-line bg-surface p-6 ${className}`}
     />
   );
 }

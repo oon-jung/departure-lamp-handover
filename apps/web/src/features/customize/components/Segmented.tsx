@@ -9,7 +9,7 @@ export interface SegmentedProps<T extends string> {
 
 export function Segmented<T extends string>({ options, value, onChange }: SegmentedProps<T>) {
   return (
-    <div className="inline-flex gap-1 rounded-card bg-soft p-1">
+    <div className="inline-flex flex-wrap gap-1 rounded-card bg-soft/55 p-1">
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -18,8 +18,10 @@ export function Segmented<T extends string>({ options, value, onChange }: Segmen
             type="button"
             aria-pressed={on}
             onClick={() => onChange(o.value)}
-            className={`min-h-[44px] rounded-card px-4 text-sm font-semibold transition ${
-              on ? 'bg-accent text-surface ring-2 ring-ink' : 'text-ink hover:bg-surface'
+            className={`min-h-[40px] cursor-pointer rounded-lg px-4 text-sm font-semibold transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 ${
+              on
+                ? 'bg-surface text-forest shadow-xs'
+                : 'text-muted hover:bg-surface/80 hover:text-ink'
             }`}
           >
             {o.label}

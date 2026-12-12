@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG } from '@lamp/schema';
-import { EMPTY_DRAFT, INITIAL_TUTORIAL, useLampStore } from '@/store/useLampStore';
+import { EMPTY_DRAFT, INITIAL_TUTORIAL, lampStorage, useLampStore } from '@/store/useLampStore';
 import { selectConfigIssues, selectEnabledItems, selectIsDirty } from '@/store/selectors';
 
 const renamed = { ...DEFAULT_CONFIG, name: '출근용' };
@@ -8,6 +8,7 @@ const KEY = 'lamp-config-v1';
 
 describe('useLampStore', () => {
   beforeEach(() => {
+    lampStorage.clear();
     localStorage.clear();
     useLampStore.getState().resetConfig();
     useLampStore.getState().clearChat();
@@ -57,7 +58,7 @@ describe('useLampStore', () => {
     const s = useLampStore.getState();
     expect(s.config?.name).toBe('출근용');
     expect(selectIsDirty(s)).toBe(false);
-    expect(JSON.parse(localStorage.getItem(KEY) as string).state.config.name).toBe('출근용');
+    expect(JSON.parse(lampStorage.getItem(KEY) as string).state.config.name).toBe('출근용');
   });
 
   it('discardDraft restores draft from config', () => {
@@ -95,7 +96,7 @@ describe('useLampStore', () => {
     const m = useLampStore.getState().addMessage({ role: 'user', content: '안녕' });
     expect(m.id).toBeTruthy();
     expect(m.createdAtMs).toBeGreaterThan(0);
-    const raw = JSON.parse(localStorage.getItem(KEY) as string);
+    const raw = JSON.parse(lampStorage.getItem(KEY) as string);
     expect(raw.state.messages[0].content).toBe('안녕');
     useLampStore.getState().clearChat();
     expect(useLampStore.getState().messages).toEqual([]);
@@ -107,14 +108,31 @@ describe('useLampStore', () => {
     s.markApplied();
     s.dismissTutorial();
     s.startTutorial();
-    expect(useLampStore.getState().tutorial).toEqual({ started: true, dismissed: true, simulateVisited: true, applied: true });
-    expect(JSON.parse(localStorage.getItem(KEY) as string).state.tutorial.applied).toBe(true);
+    expect(useLampStore.getState().tutorial).toEqual({
+      started: true,
+      dismissed: true,
+      simulateVisited: true,
+      applied: true,
+    });
+    expect(JSON.parse(lampStorage.getItem(KEY) as string).state.tutorial.applied).toBe(true);
     useLampStore.getState().restartTutorial();
     expect(useLampStore.getState().tutorial).toEqual(INITIAL_TUTORIAL);
   });
 
+  it('ignores an old lamp-config-v1 entry in localStorage: a reload starts from scratch', async () => {
+    const stale = JSON.stringify({ state: { config: renamed, draft: renamed }, version: 4 });
+    localStorage.setItem(KEY, stale);
+    await useLampStore.persist.rehydrate();
+    expect(useLampStore.getState().config).toBeNull();
+    expect(useLampStore.getState().draft).toEqual(EMPTY_DRAFT);
+    // 새 상태는 메모리 보관소에만 쓰이고 localStorage는 건드리지 않는다.
+    useLampStore.getState().setConfig({ ...renamed, name: '저녁용' });
+    expect(lampStorage.getItem(KEY)).toContain('저녁용');
+    expect(localStorage.getItem(KEY)).toBe(stale);
+  });
+
   it('migrates a v1 stored state with a changed config: kept, draft === config', async () => {
-    localStorage.setItem(KEY, JSON.stringify({ state: { config: renamed }, version: 1 }));
+    lampStorage.setItem(KEY, JSON.stringify({ state: { config: renamed }, version: 1 }));
     await useLampStore.persist.rehydrate();
     const s = useLampStore.getState();
     expect(s.config?.name).toBe('출근용');
@@ -125,9 +143,12 @@ describe('useLampStore', () => {
   });
 
   it('migrates a v2 store: a changed config is kept', async () => {
-    localStorage.setItem(
+    lampStorage.setItem(
       KEY,
-      JSON.stringify({ state: { config: renamed, draft: renamed, messages: [], proposal: null }, version: 2 }),
+      JSON.stringify({
+        state: { config: renamed, draft: renamed, messages: [], proposal: null },
+        version: 2,
+      }),
     );
     await useLampStore.persist.rehydrate();
     const s = useLampStore.getState();
@@ -137,7 +158,7 @@ describe('useLampStore', () => {
   });
 
   it('migrates a v2 store: an untouched DEFAULT_CONFIG becomes null with EMPTY_DRAFT', async () => {
-    localStorage.setItem(
+    lampStorage.setItem(
       KEY,
       JSON.stringify({
         state: { config: DEFAULT_CONFIG, draft: DEFAULT_CONFIG, messages: [], proposal: null },
@@ -152,10 +173,16 @@ describe('useLampStore', () => {
   });
 
   it('merge: invalid persisted config -> null, tutorial of wrong shape -> INITIAL_TUTORIAL', async () => {
-    localStorage.setItem(
+    lampStorage.setItem(
       KEY,
       JSON.stringify({
-        state: { config: { bogus: 1 }, draft: { bogus: 1 }, messages: [], proposal: null, tutorial: 'x' },
+        state: {
+          config: { bogus: 1 },
+          draft: { bogus: 1 },
+          messages: [],
+          proposal: null,
+          tutorial: 'x',
+        },
         version: 3,
       }),
     );
@@ -168,9 +195,12 @@ describe('useLampStore', () => {
 
   it('merge: a valid v4 tutorial and config are restored; a missing started flag reads as false', async () => {
     const tutorial = { dismissed: true, simulateVisited: false, applied: true };
-    localStorage.setItem(
+    lampStorage.setItem(
       KEY,
-      JSON.stringify({ state: { config: renamed, draft: renamed, messages: [], proposal: null, tutorial }, version: 4 }),
+      JSON.stringify({
+        state: { config: renamed, draft: renamed, messages: [], proposal: null, tutorial },
+        version: 4,
+      }),
     );
     await useLampStore.persist.rehydrate();
     const s = useLampStore.getState();
@@ -181,7 +211,7 @@ describe('useLampStore', () => {
   it('migrates a v3 store: stale chat and proposal are dropped, config kept, welcome popup re-armed', async () => {
     const staleProposal = { ...DEFAULT_CONFIG, name: '옛 추천' };
     const tutorial = { started: true, dismissed: false, simulateVisited: true, applied: false };
-    localStorage.setItem(
+    lampStorage.setItem(
       KEY,
       JSON.stringify({
         state: {

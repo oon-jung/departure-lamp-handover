@@ -50,6 +50,15 @@ describe('useChat', () => {
     expect(result.current.error).toBeNull();
   });
 
+  it('refines the pending proposal before it is saved', async () => {
+    useLampStore.getState().setProposal(proposed);
+    fetchMock.mockResolvedValue(jsonResponse(200, { assistantMessage: 'ok', config: null, configChanged: false }));
+    const { result } = renderHook(() => useChat());
+    await act(async () => { await result.current.send('같은 물건으로 조금 더 조용하게'); });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).currentConfig).toEqual(proposed);
+    expect(useLampStore.getState().config).toEqual(DEFAULT_CONFIG);
+  });
+
   it('sends currentConfig null when unconfigured', async () => {
     useLampStore.getState().resetConfig();
     fetchMock.mockResolvedValue(jsonResponse(200, { assistantMessage: 'ok', config: null, configChanged: false }));
@@ -113,7 +122,7 @@ describe('useChat', () => {
     expect(last?.content).toBe('잠시 후 다시 시도해 주세요. 설정에서 직접 바꿀 수도 있어요.');
   });
 
-  it('handles 502 by using the fallback config as proposal', async () => {
+  it('does not offer a replacement plan on 502', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse(502, { error: 'provider_failed', config: proposed, assistantMessage: '기본 추천이에요' }),
     );
@@ -122,7 +131,7 @@ describe('useChat', () => {
       await result.current.send('안녕');
     });
     expect(result.current.error).toEqual({ kind: 'provider_failed' });
-    expect(useLampStore.getState().proposal).toEqual(proposed);
+    expect(useLampStore.getState().proposal).toBeNull();
     expect(useLampStore.getState().messages.at(-1)?.content).toBe('기본 추천이에요');
   });
 

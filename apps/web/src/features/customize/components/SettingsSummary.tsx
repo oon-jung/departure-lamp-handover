@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { SITUATIONS } from '@lamp/schema';
+import { ConfigPreview } from '@/features/simulate/components/ConfigPreview';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SETUP_LINKS } from '@/lib/setupLinks';
@@ -16,7 +17,7 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}초`;
 function Block({ title, links, children }: { title: string; links: { href: string; label: string }[]; children: ReactNode }) {
   return (
     <Card className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold">{title}</h2>
         <div className="flex gap-2">
           {links.map((l) => (
@@ -50,10 +51,12 @@ export function SettingsSummary({ readOnly = false }: { readOnly?: boolean } = {
     <div className="flex flex-col gap-4">
       {readOnly ? null : (
         <div>
-          <h1 className="text-2xl font-bold">전체 설정 확인</h1>
+          <h1 className="page-title">전체 설정 확인</h1>
           <p className="mt-1 text-muted">저장된 설정을 한눈에 확인해요.</p>
         </div>
       )}
+      <div className={readOnly ? '' : 'grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]'}>
+      <div className="grid gap-4 sm:grid-cols-2">
       <Block title="준비할 물건" links={editLinks([{ href: '/customize/items', label: '수정' }])}>
         <ol className="flex flex-col gap-1 text-sm">
           {config.items.map((it, i) => (
@@ -100,8 +103,11 @@ export function SettingsSummary({ readOnly = false }: { readOnly?: boolean } = {
           <li>{`사용자 방향 ${calibration.pan.user}° · 기본 자세 ${calibration.pan.rest}° / ${calibration.tilt.rest}° · 숙임 ${calibration.tilt.down}°`}</li>
         </ul>
       </Block>
+      </div>
+      {!readOnly && <ConfigPreview config={config} />}
+      </div>
       {readOnly ? null : (
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <Link href="/simulate" className={LINK_SECONDARY}>
           미리보기로
         </Link>

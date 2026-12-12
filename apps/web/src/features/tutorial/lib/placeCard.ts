@@ -12,11 +12,15 @@ export const SPOT_PAD = 8;
 export const RING_RADIUS = 12 + SPOT_PAD;
 const GAP = 16;
 
-export type CardPos = { top: number } | { bottom: number };
+export type CardPos = { top: number; left: number } | { bottom: number; left: number };
+
+const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), Math.max(min, max));
 
 /**
- * 코치 카드 세로 위치. 기본은 화면 중앙. 중앙이 비추는 대상과 겹치면 대상 아래 → 위 순으로 피하고,
- * 그래도 자리가 없으면(대상이 화면을 거의 다 차지) 화면 아래에 둔다. 가로는 항상 중앙.
+ * 코치 카드 위치. 기본은 화면 중앙이며, 중앙이 대상과 겹치면
+ * 대상 옆(오른쪽 → 왼쪽) → 아래 → 위 순으로 비켜 선다.
+ * 아래/위로 배치할 때는 대상의 가로 중앙에 맞춰 칸 어긋남을 막고,
+ * 자리가 전혀 없으면 화면 하단에 둔다.
  */
 export function placeCard(
   rect: SpotRect | null,
@@ -25,21 +29,36 @@ export function placeCard(
   cardW: number,
   cardH: number,
 ): CardPos {
+  const centerLeft = Math.max(GAP, (vw - cardW) / 2);
   const centerTop = Math.max(GAP, (vh - cardH) / 2);
-  if (!rect) return { top: centerTop };
+  if (!rect) return { top: centerTop, left: centerLeft };
+
   const r = {
     top: rect.top - SPOT_PAD,
     bottom: rect.top + rect.height + SPOT_PAD,
     left: rect.left - SPOT_PAD,
     right: rect.left + rect.width + SPOT_PAD,
   };
-  const cardLeft = (vw - cardW) / 2;
-  const overlapsX = cardLeft + cardW > r.left && cardLeft < r.right;
-  const intersects = (top: number) => overlapsX && top + cardH > r.top && top < r.bottom;
-  if (!intersects(centerTop)) return { top: centerTop };
-  if (r.bottom + GAP + cardH <= vh) return { top: r.bottom + GAP };
-  if (r.top - GAP - cardH >= 0) return { top: r.top - GAP - cardH };
-  return { bottom: GAP };
+
+  const overlapsCenter =
+    centerLeft + cardW > r.left &&
+    centerLeft < r.right &&
+    centerTop + cardH > r.top &&
+    centerTop < r.bottom;
+
+  if (!overlapsCenter) return { top: centerTop, left: centerLeft };
+
+  // 데스크톱 2열 레이아웃 등 좌/우 여백이 충분하면 대상 바로 옆 열에 맞춘다.
+  const sideTop = clamp(r.top, GAP, vh - cardH - GAP);
+  if (r.right + GAP + cardW <= vw - GAP) return { top: sideTop, left: r.right + GAP };
+  if (r.left - GAP - cardW >= GAP) return { top: sideTop, left: r.left - GAP - cardW };
+
+  // 위/아래로 배치할 때는 뷰포트 중앙이 아닌 대상의 가로 중심에 정렬한다.
+  const alignedLeft = clamp(r.left + (r.right - r.left - cardW) / 2, GAP, vw - cardW - GAP);
+  if (r.bottom + GAP + cardH <= vh - GAP) return { top: r.bottom + GAP, left: alignedLeft };
+  if (r.top - GAP - cardH >= GAP) return { top: r.top - GAP - cardH, left: alignedLeft };
+
+  return { bottom: GAP, left: centerLeft };
 }
 
 /** 코치 카드가 지금 위치의 대상과 겹치지 않게 놓일 수 있는지. (`placeCard`의 마지막 선택지만 겹친다.) */
@@ -66,6 +85,8 @@ export function chooseSpot(
   cardH: number,
 ): 'target' | 'focus' | null {
   if (!rect) return null;
-  if (focus && !cardFitsAround(rect, vw, vh, cardW, cardH)) return 'focus';
+  if (focus && (rect.height > vh - GAP * 2 || !cardFitsAround(rect, vw, vh, cardW, cardH))) {
+    return 'focus';
+  }
   return 'target';
 }

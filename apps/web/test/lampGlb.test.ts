@@ -3,32 +3,48 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { Bone, Quaternion, Vector3, type Object3D, type SkinnedMesh } from 'three';
-import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {
-  GLOW_NAMES,
+  Bone,
+  Quaternion,
+  Vector3,
+  type MeshStandardMaterial,
+  type Object3D,
+  type SkinnedMesh,
+} from 'three';
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import {
   ITEM_MODEL_NAMES,
+  LEGACY_LAMP_NODES,
   PAD_LED_NAMES,
   PAD_X,
   applyLampPose,
-  cloneLampMaterials,
+  composeLampScene,
+  glowMeshes,
   type LampPose,
 } from '@/features/simulate/lib/gltfPose';
 
-// 커밋된 public/models/lamp.glb를 실제로 읽어, 코드가 이름으로 찾는 노드가 모델에 있고
+// 커밋된 public/models/*.glb를 실제로 읽어, 코드가 이름으로 찾는 노드가 모델에 있고
 // 서보 각도가 받침판을 향하는지 확인한다. 모델을 다시 내보내면 이 테스트가 이름 변경을 잡는다.
-const GLB = resolve(process.cwd(), 'public/models/lamp.glb'); // vitest cwd = apps/web
+// lamp.glb = 방·받침판·물건·문·사람(+입장 애니메이션), lamp-arm.glb = 램프 본체(관절 팔).
+const ENV_GLB = resolve(process.cwd(), 'public/models/lamp.glb'); // vitest cwd = apps/web
+const ARM_GLB = resolve(process.cwd(), 'public/models/lamp-arm.glb');
+
+async function loadGltf(path: string): Promise<GLTF> {
+  const buf = readFileSync(path);
+  const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+  return new Promise<GLTF>((resolveGltf, reject) =>
+    new GLTFLoader().parse(ab as ArrayBuffer, '', resolveGltf, reject),
+  );
+}
+
+async function loadSources(): Promise<{ env: GLTF; arm: GLTF }> {
+  const [env, arm] = await Promise.all([loadGltf(ENV_GLB), loadGltf(ARM_GLB)]);
+  return { env, arm };
+}
 
 async function loadScene(): Promise<Object3D> {
-  const buf = readFileSync(GLB);
-  const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
-  const gltf = await new Promise<GLTF>((resolve, reject) =>
-    new GLTFLoader().parse(ab as ArrayBuffer, '', resolve, reject),
-  );
-  const scene = clone(gltf.scene);
-  cloneLampMaterials(scene);
-  return scene;
+  const { env, arm } = await loadSources();
+  return composeLampScene(env.scene, arm.scene);
 }
 
 const rest: LampPose = {
@@ -50,8 +66,16 @@ function beamHitsDesk(scene: Object3D): { x: number; z: number } {
   return { x: head.x + k * dir.x, z: head.z + k * dir.z };
 }
 
-describe('public/models/lamp.glb', () => {
-  it('contains every node the pose mapper looks up', async () => {
+function countByName(scene: Object3D, name: string): number {
+  let n = 0;
+  scene.traverse((o) => {
+    if (o.name === name) n++;
+  });
+  return n;
+}
+
+describe('composeLampScene(lamp.glb, lamp-arm.glb)', () => {
+  it('keeps the environment nodes and takes the lamp from lamp-arm.glb only', async () => {
     const scene = await loadScene();
     const required = [
       'Pan',
@@ -59,16 +83,50 @@ describe('public/models/lamp.glb', () => {
       'DoorPivot',
       'Person',
       'OledScreen',
+      'ArmHeadShell',
+      'ArduinoBoard',
+      'ServoBase',
+      'LedBead0',
+      'LedBead11',
+      'WallCable',
+      'Pad0',
+      'Pad2',
       ...Object.values(ITEM_MODEL_NAMES),
-      ...GLOW_NAMES,
       ...PAD_LED_NAMES,
     ];
     for (const name of required) expect(scene.getObjectByName(name), name).toBeTruthy();
     expect(scene.getObjectByName('Pan')).toBeInstanceOf(Bone);
     expect(scene.getObjectByName('Tilt')).toBeInstanceOf(Bone);
-    // 코드가 그리는 글자와 겹치는 블렌더 글자 객체는 내보내지 않는다.
-    expect(scene.getObjectByName('Label_wallet')).toBeUndefined();
-    expect(scene.getObjectByName('OLED_Wallet')).toBeUndefined();
+    // 옛 램프(ShadeOuter 등)와 OLED 글자 객체는 떼어내고, 뼈·OLED는 새 램프 것 하나만 남는다.
+    for (const name of ['ShadeOuter', 'LampBase', 'LightBeam', 'OLED_Wallet', 'Label_wallet']) {
+      expect(scene.getObjectByName(name), name).toBeUndefined();
+    }
+    for (const name of ['Pan', 'Tilt', 'LampRig', 'OledScreen', 'Bulb']) {
+      expect(countByName(scene, name), name).toBe(1);
+    }
+    expect(LEGACY_LAMP_NODES).toContain('LampRig');
+  });
+
+  it('finds the glow meshes by material: bulb, lens and 12 LED beads', async () => {
+    const scene = await loadScene();
+    const names = glowMeshes(scene)
+      .map((m) => m.name)
+      .sort();
+    expect(names).toContain('Bulb');
+    expect(names).toContain('ArmLens');
+    expect(names.filter((n) => n.startsWith('LedBead'))).toHaveLength(12);
+  });
+
+  it('dims every glow material to 0 at led 0 and restores it at led 100', async () => {
+    const scene = await loadScene();
+    const mats = () => glowMeshes(scene).map((m) => m.material as MeshStandardMaterial);
+    applyLampPose(scene, { ...rest, led: 0 });
+    for (const m of mats()) expect(m.emissiveIntensity).toBe(0);
+    applyLampPose(scene, { ...rest, led: 100 });
+    for (const m of mats()) expect(m.emissiveIntensity).toBeGreaterThan(0);
+    // LED 비드 12개는 복제된 재질 하나를 함께 쓴다(세기 조절 한 번에).
+    const beads = glowMeshes(scene).filter((m) => m.name.startsWith('LedBead'));
+    expect(new Set(beads.map((m) => m.material)).size).toBe(1);
   });
 
   it('aims the beam at pad 0 for servo pan 50 / tilt 110 and at pad 2 for pan 130', async () => {
@@ -76,7 +134,6 @@ describe('public/models/lamp.glb', () => {
     applyLampPose(scene, { ...rest, pan: 50, tilt: 110 });
     const left = beamHitsDesk(scene);
     expect(left.x).toBeLessThan(-0.2);
-    // 틸트 rest 0.7 rad에서 빛이 받침판 앞쪽 가장자리(약 -0.25)에 닿는다. 받침판 폭 0.2 안.
     expect(Math.abs(left.x - PAD_X[0])).toBeLessThan(0.15);
     expect(left.z).toBeGreaterThan(-0.1);
     expect(left.z).toBeLessThan(0.3);
@@ -87,32 +144,62 @@ describe('public/models/lamp.glb', () => {
     expect(Math.abs(right.x - PAD_X[2])).toBeLessThan(0.15);
   });
 
-  it('moves the skinned shade when the bones turn', async () => {
+  it('moves the skinned lamp head when the bones turn', async () => {
     const scene = await loadScene();
-    const shade = scene.getObjectByName('ShadeOuter') as SkinnedMesh;
-    expect(shade.isSkinnedMesh).toBe(true);
+    const head = scene.getObjectByName('ArmHeadShell') as SkinnedMesh;
+    expect(head.isSkinnedMesh).toBe(true);
     const at = (pan: number) => {
       applyLampPose(scene, { ...rest, pan });
       scene.updateMatrixWorld(true);
-      shade.skeleton.update();
-      return shade.localToWorld(shade.applyBoneTransform(0, new Vector3()));
+      head.skeleton.update();
+      return head.localToWorld(head.applyBoneTransform(0, new Vector3()));
     };
     const a = at(50);
     const b = at(130);
     expect(a.distanceTo(b)).toBeGreaterThan(0.02);
   });
 
-  it('keeps the useGLTF source untouched: pose writes go to the clone only', async () => {
-    const buf = readFileSync(GLB);
-    const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
-    const gltf = await new Promise<GLTF>((resolve, reject) =>
-      new GLTFLoader().parse(ab as ArrayBuffer, '', resolve, reject),
-    );
-    const copy = clone(gltf.scene);
-    cloneLampMaterials(copy);
-    applyLampPose(copy, { ...rest, pan: 50, led: 100, remaining: [false, false, false] });
-    expect(gltf.scene.getObjectByName('Pan')!.rotation.y).toBe(0);
-    expect(gltf.scene.getObjectByName('Item_wallet')!.visible).toBe(true);
+  it('keeps the useGLTF sources untouched: pose writes go to the composed clone only', async () => {
+    const { env, arm } = await loadSources();
+    const bulb = arm.scene.getObjectByName('Bulb') as SkinnedMesh;
+    const sourceEmissive = (bulb.material as MeshStandardMaterial).emissiveIntensity;
+    const copy = composeLampScene(env.scene, arm.scene);
+    applyLampPose(copy, { ...rest, pan: 50, led: 0, remaining: [false, false, false] });
+    expect(arm.scene.getObjectByName('Pan')!.rotation.y).toBe(0);
+    expect(env.scene.getObjectByName('LampRig'), 'env source keeps its old lamp').toBeTruthy();
+    expect(env.scene.getObjectByName('Item_wallet')!.visible).toBe(true);
     expect(copy.getObjectByName('Item_wallet')!.visible).toBe(false);
+    // 발광 재질은 복제본에서만 0이 되고 원본 세기는 그대로다.
+    expect((bulb.material as MeshStandardMaterial).emissiveIntensity).toBe(sourceEmissive);
+    const copyBulb = copy.getObjectByName('Bulb') as SkinnedMesh;
+    expect((copyBulb.material as MeshStandardMaterial).emissiveIntensity).toBe(0);
   });
+});
+
+it('ships the synchronized authored motion and display timeline in lamp.glb', async () => {
+  const bytes = readFileSync(ENV_GLB);
+  const json = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+  expect(json.animations).toHaveLength(1);
+  const names = json.animations[0].channels.map(
+    (channel: { target: { node: number } }) => json.nodes[channel.target.node].name,
+  );
+  for (const name of ['Pan', 'Tilt', 'DoorPivot', 'Person', ...Object.values(ITEM_MODEL_NAMES)]) {
+    expect(names).toContain(name);
+  }
+  const timeline = JSON.parse(json.scenes[0].extras.lampTimeline);
+  expect(timeline.frames).toHaveLength(1794);
+  expect(timeline.frames.some((frame: unknown[]) => frame.includes('Wallet'))).toBe(true);
+});
+
+it('lamp-arm.glb has the Root/Pan/Tilt rig and no animation of its own', () => {
+  const bytes = readFileSync(ARM_GLB);
+  const json = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+  expect(json.animations ?? []).toHaveLength(0);
+  expect(json.skins).toHaveLength(1);
+  expect(json.skins[0].joints.map((j: number) => json.nodes[j].name)).toEqual([
+    'Root',
+    'Pan',
+    'Tilt',
+  ]);
+  expect(bytes.length).toBeLessThan(2 * 1024 * 1024);
 });

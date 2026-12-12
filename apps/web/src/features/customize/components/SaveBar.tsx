@@ -29,9 +29,15 @@ export function SaveBar() {
   };
 
   return (
-    <div className="mt-6 flex flex-wrap items-start justify-between gap-4 border-t border-line pt-4">
+    <div className="sticky bottom-16 z-10 mt-0 flex flex-wrap items-center justify-between gap-4 border-t border-line bg-bg/95 py-4 backdrop-blur-md lg:bottom-4">
       <div className="min-w-0 flex-1">
         <ConfigIssues />
+        {dirty && !hasIssues ? (
+          <p className="inline-flex items-center gap-2 text-xs font-medium text-warn">
+            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-warn" />
+            저장하지 않은 변경사항이 있어요
+          </p>
+        ) : null}
       </div>
       <div className="flex gap-2">
         <Button variant="secondary" onClick={cancel}>

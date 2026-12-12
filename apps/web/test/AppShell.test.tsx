@@ -25,7 +25,7 @@ describe('AppShell', () => {
   it('renders the four sidebar items and marks the current section', () => {
     render(<AppShell title="나의 현관">x</AppShell>);
     const nav = screen.getAllByRole('navigation', { name: '주 메뉴' })[0];
-    for (const label of ['홈', '대화창', '설정', '미리보기']) {
+    for (const label of ['홈', '대화창', '설정', '가상 시뮬레이션']) {
       expect(nav.textContent).toContain(label);
     }
     const current = nav.querySelector('[aria-current="page"]');
@@ -51,6 +51,14 @@ describe('AppShell', () => {
     fireEvent.click(screen.getByText('변경 버리기'));
     expect(push).toHaveBeenCalledWith('/');
     expect(selectIsDirty(useLampStore.getState())).toBe(false);
+  });
+
+  it('the brand link also guards unsaved changes', () => {
+    useLampStore.getState().updateDraft(c => ({ ...c, name: '수정' }));
+    render(<AppShell title="나의 현관">x</AppShell>);
+    fireEvent.click(screen.getByRole('link', { name: '출발 도우미 홈' }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('registers beforeunload only while the draft is dirty', () => {

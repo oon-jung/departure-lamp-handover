@@ -124,12 +124,13 @@ export interface TutorialSpotlightProps {
   children: ReactNode;
 }
 
-const DIM = 'fixed z-30 bg-ink/65';
+const CLICK_BLOCKER = 'fixed z-30 bg-transparent';
 
 /**
- * 게임 튜토리얼식 오버레이. 대상 주변 네 면을 어둡게 가려(클릭 차단) 대상만 밝게 남기고,
- * 그 둘레에 깜빡이는 테두리를 그린다. 카드는 화면 중앙에 두되 대상과 겹치면 비켜 선다.
- * 카드가 겹치지 않게 비킬 자리가 없으면 대상 안의 눌러야 할 버튼(`focus`)만 비춘다.
+ * 게임 튜토리얼식 오버레이.
+ * 대상 주변 네 면에 투명 클릭 차단막을 두어 대상 외 클릭을 막고,
+ * 둥근 모서리의 컷아웃 그림자로 화면을 고르게 어둡힌 뒤 강조 테두리를 그린다.
+ * 카드는 대상 옆 또는 위/아래에 정렬해 칸이 어긋나지 않게 배치한다.
  */
 export function TutorialSpotlight({ target, children }: TutorialSpotlightProps) {
   const cardRef = useRef<HTMLDivElement>(null);
@@ -174,32 +175,44 @@ export function TutorialSpotlight({ target, children }: TutorialSpotlightProps) 
           <div
             aria-hidden="true"
             data-tutorial-overlay="blocker"
-            className={DIM}
+            className={CLICK_BLOCKER}
             style={{ top: 0, left: 0, right: 0, height: hole.top }}
           />
           <div
             aria-hidden="true"
             data-tutorial-overlay="blocker"
-            className={DIM}
+            className={CLICK_BLOCKER}
             style={{ top: hole.bottom, left: 0, right: 0, bottom: 0 }}
           />
           <div
             aria-hidden="true"
             data-tutorial-overlay="blocker"
-            className={DIM}
+            className={CLICK_BLOCKER}
             style={{ top: hole.top, left: 0, width: hole.left, height: hole.bottom - hole.top }}
           />
           <div
             aria-hidden="true"
             data-tutorial-overlay="blocker"
-            className={DIM}
+            className={CLICK_BLOCKER}
             style={{ top: hole.top, left: hole.right, right: 0, height: hole.bottom - hole.top }}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed z-30 transition-[top,left,width,height] duration-200 ease-out"
+            style={{
+              top: hole.top,
+              left: hole.left,
+              width: hole.right - hole.left,
+              height: hole.bottom - hole.top,
+              borderRadius: RING_RADIUS,
+              boxShadow: '0 0 0 9999px rgba(24, 32, 29, 0.56)',
+            }}
           />
           <div
             aria-hidden="true"
             data-tutorial-overlay="ring"
             data-tutorial-spot={choice ?? undefined}
-            className="pointer-events-none fixed z-30 animate-pulse ring-4 ring-accent"
+            className="pointer-events-none fixed z-30 animate-tutorial-ring transition-[top,left,width,height] duration-200 ease-out"
             style={{
               top: hole.top,
               left: hole.left,
@@ -210,12 +223,16 @@ export function TutorialSpotlight({ target, children }: TutorialSpotlightProps) 
           />
         </>
       ) : (
-        <div aria-hidden="true" data-tutorial-overlay="blocker" className={`${DIM} inset-0`} />
+        <div
+          aria-hidden="true"
+          data-tutorial-overlay="blocker"
+          className="fixed inset-0 z-30 bg-ink/58 backdrop-blur-[2px]"
+        />
       )}
       <div
         ref={cardRef}
-        className="fixed left-1/2 z-40 w-[calc(100vw-2rem)] max-w-sm -translate-x-1/2"
-        style={pos}
+        className="fixed z-40 transition-[top,left] duration-200 ease-out"
+        style={{ ...pos, width: cardW }}
       >
         {children}
       </div>

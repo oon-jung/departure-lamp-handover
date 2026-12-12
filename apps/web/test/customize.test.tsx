@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { DEFAULT_CONFIG } from '@lamp/schema';
 
+vi.mock('next/dynamic', () => ({ default: () => () => null }));
+
 const push = vi.fn();
 const replace = vi.fn();
 let search = '';
@@ -205,8 +207,8 @@ describe('ItemsPanel add and remove', () => {
     expect(add().disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('새 물건 OLED 영문'), { target: { value: 'Tumbler' } });
     fireEvent.click(add());
-    expect(screen.getByText('1. 텀블러')).toBeTruthy();
-    expect(screen.getByText(/받침판 1/)).toBeTruthy();
+    expect(screen.getByText('텀블러')).toBeTruthy();
+    expect(screen.getAllByText(/받침판 1/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/아직 물건이 없어요/)).toBeNull();
     expect(lamp().draft.items).toEqual([
       { id: 'custom', label: '텀블러', oledLabel: 'Tumbler', enabled: true, switchIndex: 0 },
@@ -223,10 +225,10 @@ describe('ItemsPanel add and remove', () => {
       ],
     }));
     render(<ItemsPanel />);
-    expect(screen.getByText('1. 텀블러')).toBeTruthy();
-    expect(screen.getByText('2. 도시락')).toBeTruthy();
+    expect(screen.getByText('텀블러')).toBeTruthy();
+    expect(screen.getByText('도시락')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '도시락 삭제' }));
-    expect(screen.getByText('1. 텀블러')).toBeTruthy();
+    expect(screen.getByText('텀블러')).toBeTruthy();
     expect(screen.queryByText(/도시락/)).toBeNull();
     expect(lamp().draft.items.map((i) => i.label)).toEqual(['텀블러']);
   });
@@ -241,7 +243,7 @@ describe('ItemsPanel add and remove', () => {
     }));
     render(<ItemsPanel />);
     fireEvent.click(screen.getByRole('button', { name: '텀블러 삭제' }));
-    expect(screen.getByText('1. 도시락')).toBeTruthy();
+    expect(screen.getByText('도시락')).toBeTruthy();
     expect(screen.queryByText(/텀블러/)).toBeNull();
     expect(lamp().draft.items.map((i) => i.label)).toEqual(['도시락']);
   });
@@ -328,12 +330,15 @@ describe('AlertBehaviorTab', () => {
 describe('LightTab', () => {
   it('writes brightness, pattern and reason toggle to the draft', () => {
     render(<LightTab />);
+    fireEvent.click(screen.getByRole('button', { name: /기다리는 중/ }));
     fireEvent.change(screen.getByLabelText('대기 밝기'), { target: { value: '55' } });
     expect(lamp().draft.idle.ledBrightness).toBe(55);
+    fireEvent.click(screen.getByRole('button', { name: /안 챙긴 물건이 있을 때/ }));
     fireEvent.change(screen.getByLabelText('안 챙긴 물건이 있을 때 밝기'), {
       target: { value: '40' },
     });
     expect(lamp().draft.behaviors.missingItem.led.brightness).toBe(40);
+    fireEvent.click(screen.getByRole('button', { name: /물건을 모두 챙겼을 때/ }));
     const card = screen.getByRole('group', { name: '물건을 모두 챙겼을 때' });
     fireEvent.click(within(card).getByRole('button', { name: '깜빡임' }));
     expect(lamp().draft.behaviors.allReady.led.pattern).toBe('blink');
@@ -413,6 +418,7 @@ describe('SpeedRepeatTab advanced bounds', () => {
 describe('DirectionTab', () => {
   it('writes angles to the draft', () => {
     render(<DirectionTab />);
+    fireEvent.change(screen.getByLabelText('대상 물건'), { target: { value: '1' } });
     fireEvent.change(screen.getByLabelText('받침판 2 방향'), { target: { value: '100' } });
     expect(lamp().draft.calibration.pan.slots).toEqual([50, 100, 130]);
     fireEvent.change(screen.getByLabelText('사용자 방향'), { target: { value: '70' } });
@@ -446,7 +452,7 @@ describe('DirectionTab', () => {
     act(() => {
       vi.advanceTimersByTime(300);
     });
-    expect(send).toHaveBeenLastCalledWith({ cmd: 'setServo', pan: 90, tilt: 120 });
+    expect(send).toHaveBeenLastCalledWith({ cmd: 'setServo', pan: 65, tilt: 120 });
   });
 
   it('does not send when disconnected', () => {

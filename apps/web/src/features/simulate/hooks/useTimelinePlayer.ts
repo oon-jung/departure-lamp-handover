@@ -2,12 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildTimeline, type Keyframe, type LampState, type Timeline } from '@lamp/behavior-engine';
 import type { LampConfig, Scenario } from '@lamp/schema';
 import { doorAt, keyframeAt, remainingAt, stateAt } from '../lib/playback';
-import {
-  SANDBOX_SCENARIO,
-  eventsFor,
-  injectEvents,
-  type SituationButtonId,
-} from '../lib/sandbox';
+import { SANDBOX_SCENARIO, eventsFor, injectEvents, type SituationButtonId } from '../lib/sandbox';
 
 export interface TimelinePlayer {
   scenario: Scenario;
@@ -25,7 +20,7 @@ export interface TimelinePlayer {
   toggle(): void;
   seek(tMs: number): void;
   loadScenario(s: Scenario): void;
-  inject(id: Exclude<SituationButtonId, 'reset'>): void;
+  inject(id: Exclude<SituationButtonId, 'reset'>, itemSlot?: 0 | 1 | 2): void;
   reset(): void;
 }
 
@@ -121,9 +116,9 @@ export function useTimelinePlayer(
   );
 
   const inject = useCallback(
-    (id: Exclude<SituationButtonId, 'reset'>) => {
+    (id: Exclude<SituationButtonId, 'reset'>, itemSlot?: 0 | 1 | 2) => {
       const t = Math.min(tRef.current, endRef.current);
-      const next = injectEvents(scenarioRef.current, eventsFor(id, t));
+      const next = injectEvents(scenarioRef.current, eventsFor(id, t, itemSlot));
       scenarioRef.current = next;
       endRef.current = next.endMs;
       setScenario(next);

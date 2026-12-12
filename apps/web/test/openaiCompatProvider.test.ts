@@ -50,7 +50,7 @@ describe('openai-compatible provider', () => {
   });
   it('uses the default message when the tool call has no text', async () => {
     const out = await mk([toolReply(plan)]).provider.propose(input);
-    expect(out.assistantMessage).toBe('추천 설정을 만들었어요. 확인 후 적용해 주세요.');
+    expect(out.assistantMessage).toBe('');
   });
   it('returns null planInput for a text-only reply', async () => {
     const out = await mk([textReply('어떤 물건을 자주 잊으시나요?')]).provider.propose(input);

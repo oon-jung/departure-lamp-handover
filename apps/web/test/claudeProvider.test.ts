@@ -84,7 +84,7 @@ describe('claude provider', () => {
   it('uses a default message when the tool call has no text', async () => {
     const { client: c } = client({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't', name: PLAN_TOOL_NAME, input: planFromDefault }] });
     const out = await createClaudeProvider({ client: c, env }).propose({ messages: [{ role: 'user', content: 'x' }], currentConfig: null });
-    expect(out.assistantMessage).toBe('추천 설정을 만들었어요. 확인 후 적용해 주세요.');
+    expect(out.assistantMessage).toBe('');
   });
 
   it('appends validationFeedback as a user turn asking to call the tool again', async () => {

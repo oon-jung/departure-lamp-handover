@@ -11,11 +11,24 @@ import { StepFrame } from './StepFrame';
 
 const PENDING = '연결 후 확인';
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({
+  label,
+  value,
+  tone = 'neutral',
+}: {
+  label: string;
+  value: string;
+  tone?: 'neutral' | 'ready' | 'warn';
+}) {
+  const dot =
+    tone === 'ready' ? 'bg-accent' : tone === 'warn' ? 'bg-warn' : 'bg-muted/50';
   return (
-    <div className="flex min-h-[44px] items-center justify-between gap-4 border-b border-line last:border-b-0">
+    <div className="flex min-h-[44px] items-center justify-between gap-4 border-b border-line/80 last:border-b-0">
       <dt className="text-sm text-muted">{label}</dt>
-      <dd className="text-sm font-semibold">{value}</dd>
+      <dd className="inline-flex items-center gap-2 text-sm font-semibold text-ink">
+        <span aria-hidden="true" className={`h-2 w-2 rounded-full ${dot}`} />
+        <span>{value}</span>
+      </dd>
     </div>
   );
 }
@@ -72,21 +85,30 @@ export function SensorCheckStep({ onBack }: { onBack(): void }) {
       footer={<Button onClick={() => router.push('/')}>점검 마치고 홈으로</Button>}
     >
       <dl aria-live="polite" className="flex flex-col">
-        <Row label="사람 감지" value={present(sensors?.pir, '감지됨', '없음')} />
+        <Row
+          label="사람 감지"
+          value={present(sensors?.pir, '감지됨', '없음')}
+          tone={sensors?.pir === true ? 'ready' : 'neutral'}
+        />
         {[0, 1, 2].map((i) => (
           <Row
             key={i}
             label={`물건 감지 · 받침판 ${i + 1}`}
             value={present(sensors?.remaining[i], '물건 있음', '비어 있음')}
+            tone={sensors?.remaining[i] === true ? 'warn' : sensors?.remaining[i] === false ? 'ready' : 'neutral'}
           />
         ))}
-        <Row label="문 센서" value={present(sensors?.door, '열림', '닫힘')} />
-        <Row label="현재 동작" value={stateLabel} />
+        <Row
+          label="문 센서"
+          value={present(sensors?.door, '열림', '닫힘')}
+          tone={sensors?.door === true ? 'warn' : sensors?.door === false ? 'ready' : 'neutral'}
+        />
+        <Row label="현재 동작" value={stateLabel} tone={sensors?.state ? 'ready' : 'neutral'} />
       </dl>
 
-      <Card className="flex flex-col gap-3 bg-soft">
-        <h3 className="text-lg font-bold">동작 테스트</h3>
-        <p className="text-sm">아래 버튼으로 램프 동작을 확인합니다.</p>
+      <Card className="flex flex-col gap-3 bg-soft/70">
+        <h3 className="text-base font-bold">동작 테스트</h3>
+        <p className="text-sm text-muted">아래 버튼으로 램프 동작을 확인합니다.</p>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" disabled={!connected} onClick={() => void run(() => testMotion('missingItem'))}>
             가리키기
@@ -105,12 +127,12 @@ export function SensorCheckStep({ onBack }: { onBack(): void }) {
         ) : null}
       </Card>
 
-      <Card className="flex flex-col gap-3 bg-soft">
+      <Card className="flex flex-col gap-3 bg-soft/70">
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-lg font-bold">시연 준비</h3>
+          <h3 className="text-base font-bold">시연 준비</h3>
           <Toggle checked={armed} onChange={(b) => void run(() => setArmed(b))} label="arm" />
         </div>
-        <ul className="flex flex-col gap-1 text-sm">
+        <ul className="flex flex-col gap-1.5 text-sm text-ink/90">
           {DEMO_STEPS.map((t) => (
             <li key={t}>{t}</li>
           ))}

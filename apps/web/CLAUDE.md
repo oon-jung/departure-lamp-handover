@@ -4,8 +4,8 @@
 
 - 라우트: `/` `/chat` `/customize` `/customize/{items,detail,summary}` `/simulate` `/apply` `/login`, API는 `/api/plan`, `/api/auth/*`. `/apply` 보호는 `src/proxy.ts`에서 한다.
 - 설정(`LampConfig`)의 유일한 소유자는 Zustand 스토어 `src/store/useLampStore.ts`다. 컴포넌트는 로컬 state에 설정 사본을 두지 않고 스토어를 읽고 갱신한다.
-- `config`는 `LampConfig | null`(null = 미설정), `draft`는 항상 객체(`EMPTY_DRAFT`, 물건 0개 가능, 저장은 스키마 통과 시에만). 튜토리얼은 `src/features/tutorial`(AppShell에 마운트되는 비추기 오버레이, 실제 행동으로만 진행). 비출 요소는 `data-tutorial="<key>"`로 표시하고 메뉴 링크는 `nav:<href>`다. 대상이 커서 카드가 겹치지 않게 놓일 자리가 없으면 단계의 `focus` 요소(눌러야 할 버튼)만 비추므로, 큰 대상 안의 실제 버튼에도 `data-tutorial`을 붙인다. persist 버전을 올릴 때 옛 규칙으로 만든 `messages`/`proposal`은 버린다.
-- 3D(R3F) 코드는 `src/features/simulate` 아래에만 둔다. 3D 모델은 `hardware/lamp.blend`가 원본. 수정 후 `tools/export-lamp-glb.sh`로 glb 재생성. 노드 이름은 `lib/gltfPose.ts` 상수와 맞춘다.
+- `config`는 `LampConfig | null`(null = 미설정), `draft`는 항상 객체(`EMPTY_DRAFT`, 물건 0개 가능, 저장은 스키마 통과 시에만). 튜토리얼은 `src/features/tutorial`(AppShell에 마운트되는 비추기 오버레이, 실제 행동으로만 진행). 비출 요소는 `data-tutorial="<key>"`로 표시하고 메뉴 링크는 `nav:<href>`다. 대상이 커서 카드가 겹치지 않게 놓일 자리가 없으면 단계의 `focus` 요소(눌러야 할 버튼)만 비추므로, 큰 대상 안의 실제 버튼에도 `data-tutorial`을 붙인다. persist 버전을 올릴 때 옛 규칙으로 만든 `messages`/`proposal`은 버린다. 보관소는 `lampStorage`(페이지 수명 메모리)다: 새로고침하면 설정·대화·튜토리얼이 모두 초기화된다(2026-12-12 결정). `localStorage`로 되돌리지 않는다.
+- 3D(R3F) 코드는 `src/features/simulate` 아래에만 둔다. 모델은 두 파일: 방·받침판·물건·문·사람은 `public/models/lamp.glb`(원본 `hardware/lamp.blend`, `tools/export-lamp-glb.sh`로 재생성), 램프 본체는 `public/models/lamp-arm.glb`(팀 Blender 파일, 파일만 교체). `composeLampScene`이 합친다. 노드·재질 이름은 `lib/gltfPose.ts` 상수와 맞추고 `test/lampGlb.test.ts`가 실제 파일로 검사한다.
 - Web Serial 코드는 `src/lib/transport` 아래에만 둔다. 화면은 `DeviceTransport` 인터페이스로만 접근한다.
 - AI 도구 입력 스키마(`lamp-plan-input.schema.json`)에 `calibration`을 넣지 않는다. 서보 보정은 사용자가 `/customize`에서 직접 한다.
 - 공급자 어댑터는 `src/lib/llm/<provider>.ts`에만 둔다. `LLM_PROVIDER`로 선택하며 기본값은 `stub`이다. Claude 어댑터를 추가할 때 `claude-api` 스킬을 로드한다.

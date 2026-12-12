@@ -12,7 +12,6 @@ export { PLAN_TOOL_NAME } from './claudePrompt';
 export const CLAUDE_DEFAULT_MODEL = 'claude-opus-5-5';
 
 const REFUSAL_MESSAGE = '이 요청은 도와드리기 어려워요. 챙길 물건과 순서를 말씀해 주시면 설정을 제안할게요.';
-const PLAN_READY_MESSAGE = '추천 설정을 만들었어요. 확인 후 적용해 주세요.';
 const ASK_ITEMS_MESSAGE = '어떤 물건을 자주 잊으시나요?';
 
 export type ClaudeMessagesClient = {
@@ -88,7 +87,7 @@ export function createClaudeProvider(options: ClaudeProviderOptions = {}): PlanP
         .trim();
       const toolUse = response.content.find((b) => b.type === 'tool_use' && b.name === PLAN_TOOL_NAME);
       if (toolUse && toolUse.type === 'tool_use') {
-        return { assistantMessage: text || PLAN_READY_MESSAGE, planInput: toolUse.input };
+        return { assistantMessage: text, planInput: toolUse.input };
       }
       return { assistantMessage: text || ASK_ITEMS_MESSAGE, planInput: null };
     },

@@ -6,17 +6,21 @@ const gltf = vi.hoisted(() => ({ fail: false }));
 
 vi.mock('@react-three/drei', async () => {
   const { Bone: B, Group: G } = await import('three');
+  // GltfLampModel은 [환경 lamp.glb, 램프 lamp-arm.glb] 배열로 부른다. 둘 다 Pan/Tilt 뼈만 둔 빈 장면을 준다.
   const useGLTF = Object.assign(
-    () => {
+    (path: string | string[]) => {
       if (gltf.fail) throw new Error('404');
-      const scene = new G();
-      const pan = new B();
-      pan.name = 'Pan';
-      const tilt = new B();
-      tilt.name = 'Tilt';
-      pan.add(tilt);
-      scene.add(pan);
-      return { scene };
+      const make = () => {
+        const scene = new G();
+        const pan = new B();
+        pan.name = 'Pan';
+        const tilt = new B();
+        tilt.name = 'Tilt';
+        pan.add(tilt);
+        scene.add(pan);
+        return { scene, animations: [] };
+      };
+      return Array.isArray(path) ? path.map(make) : make();
     },
     { preload: () => {} },
   );

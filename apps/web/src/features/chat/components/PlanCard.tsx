@@ -1,9 +1,12 @@
+'use client';
+
 import Link from 'next/link';
 import type { LampConfig } from '@lamp/schema';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { INTENSITY_LABELS } from '@/lib/labels';
 import { selectEnabledItems } from '@/store/selectors';
+import { useLampStore } from '@/store/useLampStore';
+import { ConfigPreview } from '@/features/simulate/components/ConfigPreview';
 
 export interface PlanCardProps {
   config: LampConfig;
@@ -11,43 +14,72 @@ export interface PlanCardProps {
   onAccept(): void;
 }
 
-export function PlanCard({ config, quote, onAccept }: PlanCardProps) {
-  const rows: [string, string][] = [
-    [
-      '안내 순서',
-      selectEnabledItems(config)
-        .map((i) => i.label)
-        .join(' → '),
-    ],
-    ['움직임', INTENSITY_LABELS[config.behaviors.missingItem.intensity]],
-    ['재알림', `${config.timing.repeatIntervalMs / 1000}초 후`],
+function values(config: LampConfig): string[] {
+  return [
+    selectEnabledItems(config)
+      .map((i) => i.label)
+      .join(' → ') || '등록된 물건 없음',
+    INTENSITY_LABELS[config.behaviors.missingItem.intensity],
+    `${config.timing.repeatIntervalMs / 1000}초 후`,
   ];
+}
+
+export function PlanCard({ config, quote, onAccept }: PlanCardProps) {
+  const current = useLampStore((s) => s.config);
+  const suggested = values(config);
+  const previous = current ? values(current) : ['설정 전', '설정 전', '설정 전'];
   return (
-    <Card data-tutorial="proposal-card" className="flex flex-col gap-4">
-      {quote ? <p className="rounded-card bg-soft p-3 text-sm text-muted">“{quote}”</p> : null}
-      <dl className="flex flex-col gap-2 text-sm">
-        {rows.map(([k, v]) => (
-          <div key={k} className="flex justify-between gap-4 border-b border-line pb-2">
-            <dt className="text-muted">{k}</dt>
-            <dd className="font-semibold">{v}</dd>
-          </div>
-        ))}
-      </dl>
-      <Link
-        href="/simulate"
-        className="inline-flex min-h-11 items-center text-sm text-accent underline"
-      >
-        미리보기에서 확인
-      </Link>
-      <p className="text-sm text-muted">확인 후 적용하면 설정에 저장됩니다.</p>
-      <Button
-        variant="primary"
-        className="w-full"
-        data-tutorial="proposal-apply"
-        onClick={onAccept}
-      >
-        이 설정 적용
-      </Button>
-    </Card>
+    <section
+      data-tutorial="proposal-card"
+      className="animate-fade-up flex min-w-0 flex-1 flex-col gap-6"
+    >
+      {quote && <p className="border-l-2 border-gold pl-3 text-[15px] font-medium">“{quote}”</p>}
+      <div className="grid min-w-0 items-start gap-6 min-[1400px]:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="min-w-0">
+          <table className="w-full table-fixed text-left text-sm">
+            <thead>
+              <tr className="border-b border-line text-xs font-normal text-faint">
+                <th className="w-[27%] pb-3 font-normal">항목</th>
+                <th className="pb-3 font-normal">현재</th>
+                <th className="pb-3 font-normal">바꿀 설정</th>
+              </tr>
+            </thead>
+            <tbody>
+              {['안내 순서', '움직임', '재알림'].map((label, index) => (
+                <tr key={label} className="border-b border-line">
+                  <th className="py-4 pr-2 align-top font-normal text-muted">{label}</th>
+                  <td className="break-words py-4 pr-3 align-top text-xs text-faint">
+                    {previous[index]}
+                  </td>
+                  <td className="break-words py-4 align-top font-medium text-forest">
+                    {suggested[index]}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <ConfigPreview
+          config={config}
+          situation="missingItem"
+          showDetails={false}
+          heading="추천 설정 미리보기"
+        />
+      </div>
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+        <p className="text-xs text-muted">확인 후 적용하면 설정에 저장됩니다.</p>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/simulate?source=proposal"
+            className="inline-flex min-h-11 items-center justify-center rounded-lg border border-line px-3 text-sm text-accent transition hover:bg-soft"
+          >
+            미리보기에서 확인
+          </Link>
+          <Button data-tutorial="proposal-apply" onClick={onAccept}>
+            이 설정 적용
+          </Button>
+        </div>
+      </div>
+    </section>
   );
 }
